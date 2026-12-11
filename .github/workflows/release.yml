@@ -90,7 +90,9 @@ jobs:
             -t "$IMAGE:$VERSION-$ARCH" server 2>&1 | tee build.log
           if grep -Eiq '(^|[^a-z])warning([^a-z]|$)' build.log; then echo "::error::the image build printed a warning"; exit 1; fi
       - name: The server's modules compile inside the image
-        run: docker run --rm --entrypoint python "$IMAGE:$VERSION-$ARCH" -W error -m compileall -q /app
+        run: >
+          docker run --rm --entrypoint python "$IMAGE:$VERSION-$ARCH" -W error -c
+          "import pathlib; [compile(p.read_text(), str(p), 'exec') for p in pathlib.Path('/app').rglob('*.py')]"
 
       - name: What the image was built from
         if: matrix.arch == 'amd64'
