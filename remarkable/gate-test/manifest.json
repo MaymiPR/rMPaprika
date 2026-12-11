@@ -1,0 +1,8 @@
+{
+    "name": "rMPaprika gate test",
+    "loadsBackend": false,
+    "entry": "/ui/gate.qml",
+    "id": "rmpaprika-gate-test",
+    "supportsScaling": true,
+    "canHaveMultipleFrontends": false
+}

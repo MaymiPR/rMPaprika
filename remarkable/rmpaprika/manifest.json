@@ -1,0 +1,8 @@
+{
+    "name": "rMPaprika",
+    "loadsBackend": false,
+    "entry": "/ui/rmpaprika.qml",
+    "id": "rmpaprika",
+    "supportsScaling": true,
+    "canHaveMultipleFrontends": false
+}

@@ -1,0 +1,8 @@
+<RCC>
+    <qresource>
+        <file>ui/rmpaprika.qml</file>
+        <file>ui/icons/refresh.png</file>
+        <file>ui/icons/settings.png</file>
+        <file>ui/icons/close.png</file>
+    </qresource>
+</RCC>

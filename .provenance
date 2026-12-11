@@ -1,0 +1,13 @@
+# Provenance: what this repository holds that has an origin outside it. Every such file is named here with its
+# origin and its licence; a file that is not ours and is not named here does not belong in the tree.
+#
+# from: <path>  <origin, licence>
+from: server/rmpatch/main.go  built on the sync code of rmapi (github.com/ddvk/rmapi), AGPL-3.0; it calls that code and copies none of it
+from: server/paprika.py  the sync addresses and fields of the Paprika apps, as the community has documented them; no code or data of Paprika's
+from: CODE_OF_CONDUCT.md  Contributor Covenant 2.1 (contributor-covenant.org), CC BY 4.0
+from: LICENSE  GNU Affero General Public License v3, verbatim
+#
+# Not in the tree, fetched when the image is built, under their own licences: rmapi, rmscene, ReportLab, fontTools,
+# the Noto Sans font (SIL Open Font License 1.1, its OFL.txt is copied into the image).
+# Nothing of reMarkable's or Paprika's is in the tree or the image. The app's icons under remarkable/rmpaprika/ui/icons
+# and its launcher icon are drawn for this project.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="rMPaprika: Your Paprika groceries and pantry on reMarkable">
+  <!-- the mark: the reMarkable's outline with the other app's sign inside it -->
+  <g transform="translate(544 20) scale(2)" fill="none"><rect x="19" y="7" width="58" height="82" rx="11" stroke="#F08A78" stroke-width="5"/><path d="M40 41 C34 45 33 55 38 63 C43 70.5 52 74 62.5 73 C57 68 54.5 62 54.5 54 C54.5 46.5 52.5 41 47.5 39.5 C44.5 38.6 42 39.5 40 41 Z" fill="#F08A78" stroke="#F08A78" stroke-width="3" stroke-linejoin="round"/><path d="M44.5 38.5 C44 33.5 46 29.5 51 27.5" stroke="#F08A78" stroke-width="5" stroke-linecap="round"/><path d="M40.5 50 C40 55 42 60 45.5 63.5" stroke="#0d1117" stroke-width="2.4" stroke-linecap="round"/></g>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" text-anchor="middle">
+    <text x="640" y="290" font-size="84" font-weight="700" fill="#F08A78" letter-spacing="1">rMPaprika</text>
+    <text x="640" y="338" font-size="28" fill="#cfd1d2">Your Paprika groceries and pantry on reMarkable</text>
+    <text x="640" y="392" font-size="20" fill="#8a8d8f" letter-spacing="1">Server · reMarkable   ·   Self-hosted   ·   Open source</text>
+  </g>
+</svg>

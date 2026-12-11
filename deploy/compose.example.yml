@@ -1,0 +1,22 @@
+# rMPaprika Server. Copy to compose.yml in a folder of its own on the machine that runs it, beside .env (from
+# env.example). docs/INSTALL.md has the steps.
+services:
+  rmpaprika:
+    image: ghcr.io/maymipr/rmpaprika:latest
+    pull_policy: always                        # every start takes the newest release
+    container_name: rmpaprika
+    restart: unless-stopped
+    env_file: .env                             # the Paprika login, the API token, the MyScript keys
+    environment:
+      - TZ=Etc/UTC                             # your time zone, for the times in the log
+      - PAPRIKA_INTERVAL_SECONDS=60
+      - PAPRIKA_IDLE_SECONDS=900
+    ports:
+      - "127.0.0.1:8080:8080"                  # the API for the app; put a TLS proxy in front of it
+    volumes:
+      - ./state:/state                         # what the server remembers
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

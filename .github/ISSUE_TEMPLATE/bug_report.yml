@@ -1,0 +1,57 @@
+name: Bug report
+description: Something does not show, is lost, or behaves differently from what the documents say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Leave out host names, addresses, logins and tokens of your own installation.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. On the reMarkable ...
+        2. In a Paprika app ...
+        3. A moment later ...
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Part
+      options: [Server, reMarkable, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: rMPaprika version
+      description: The first line the server logs when it starts names its version.
+      placeholder: "1.x.y"
+    validations:
+      required: true
+  - type: input
+    id: reMarkable
+    attributes:
+      label: reMarkable and its software version
+      placeholder: "Paper Pro Move, 3.29.1.0"
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Where the server runs
+      placeholder: "Raspberry Pi 5, Debian 13, Docker 29"
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines
+      description: "The server's lines around the time it happened: docker compose logs --tail 80 rmpaprika. Remove anything private."
+      render: text
