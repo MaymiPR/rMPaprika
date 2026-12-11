@@ -1,0 +1,60 @@
+# CI: builds the image and compiles the server's modules inside it; builds the reMarkable app.
+# Trigger: push to main and pull requests, unless only documents or docs/ changed; and by hand.
+# Runner: ubuntu-24.04, a job per part.
+# Does not: lint the documents and workflows (lint.yml does), push an image or publish anything (release.yml does),
+# or reach a reMarkable or a cloud: the tests run against the pretend reMarkable in server/tests. A private repository keeps
+# this workflow disabled and runs scripts/check.sh instead.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md", "docs/**"]
+  pull_request:
+    paths-ignore: ["**/*.md", "docs/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  server:
+    name: Server (image, tests)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: |
+          set -o pipefail
+          docker build --pull -t "rmpaprika:ci" server 2>&1 | tee build.log
+          if grep -Eiq '(^|[^a-z])warning([^a-z]|$)' build.log; then echo "::error::the image build printed a warning"; exit 1; fi
+
+      - name: The server's modules compile inside the image
+        run: docker run --rm --entrypoint python "rmpaprika:ci" -W error -m compileall -q /app
+
+  remarkable:
+    name: reMarkable app (build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Qt's resource compiler, from the runner's Ubuntu release
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends qt6-base-dev-tools
+
+      - name: Build the app
+        run: RCC=/usr/lib/qt6/libexec/rcc sh remarkable/rmpaprika/build.sh
