@@ -374,6 +374,22 @@ Rectangle {
         }
     }
 
+    // a text box of the app's own keyboard: the add box above the list, and the boxes of an item being edited
+    component Field: Rectangle {
+        id: fieldBox
+        property string value: ""
+        property string hint: ""
+        property bool active: false
+        signal tapped
+        height: 96 * root.u; radius: 10 * root.u
+        border.width: (active ? 5 : 2) * root.u; border.color: "black"
+        Text { anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
+               text: fieldBox.value ? fieldBox.value + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
+               font.pixelSize: 34 * root.u; elide: Text.ElideLeft
+               color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
+        MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
+    }
+
     // ---------- header ----------
     Item {
         id: header
@@ -550,20 +566,6 @@ Rectangle {
     }
 
     // ---------- the keyboard: it types into the add box above the list, or into the boxes of the item it edits ----------
-    component Field: Rectangle {
-        id: fieldBox
-        property string value: ""
-        property string hint: ""
-        property bool active: false
-        signal tapped
-        height: 96 * root.u; radius: 10 * root.u
-        border.width: (active ? 5 : 2) * root.u; border.color: "black"
-        Text { anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
-               text: fieldBox.value ? fieldBox.value + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
-               font.pixelSize: 34 * root.u; elide: Text.ElideLeft
-               color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
-        MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
-    }
     Rectangle {
         id: keyboard
         visible: root.typing
