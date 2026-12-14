@@ -15,7 +15,8 @@ The first public release: the server and the reMarkable app, installed from this
 
 - **Lists on the reMarkable (Server, reMarkable):** the pantry and the grocery lists by aisle, with ticking, moving between
   pantry and groceries, renaming, quantities and deleting.
-- **Adding items (Server, reMarkable):** by keyboard, or by pen with MyScript reading the line.
+- **Adding items (reMarkable):** a box above the pantry and above every grocery list takes one typed item after
+  another.
 - **Live updates (Server, reMarkable):** a change made in a Paprika app shows on the reMarkable by itself.
 
 ### Known issues

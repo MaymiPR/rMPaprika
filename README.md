@@ -18,8 +18,8 @@
 # rMPaprika
 
 Puts the pantry and the grocery lists of Paprika 4 on a reMarkable, through a server you run yourself. Tick
-items, move them between pantry and groceries, add new ones by keyboard or pen, and see changes from your phone
-arrive by themselves.
+items, move them between pantry and groceries, add new ones to a grocery list or the pantry, and see changes from
+your phone arrive by themselves.
 
 **Tested on the reMarkable Paper Pro Move only.** rMPaprika has not been run on any other model.
 
@@ -47,8 +47,8 @@ maintainer's own devices before it is published; the [compatibility table](#comp
 - **Pantry and grocery lists on the reMarkable**, by aisle, in the order Paprika shows them.
 - **Tick, move, remove.** Tick a grocery as bought or a pantry item as out of stock; move the out-of-stock items to
   the groceries, or the bought ones to the pantry, with one tap.
-- **Add by keyboard or by pen.** A handwritten line is read with MyScript when you supply its keys; a line that
-  cannot be read is kept for you to settle.
+- **Add to a grocery list or the pantry.** The box above the list takes one item after another, each filed under
+  its aisle.
 - **Changes arrive by themselves.** An edit on your phone shows on the reMarkable without a tap, and the other way
   round.
 - **Gentle on Paprika.** The server asks Paprika often only while the app is open, and slows down when Paprika asks
@@ -79,13 +79,14 @@ Each release lists SHA-256 checksums in `SHA256SUMS.txt`, and its files carry Gi
 - **Tick** an item with a tap. A ticked grocery is bought; a ticked pantry item is out of stock.
 - **Move** with the row at the top of a list: out-of-stock items to the groceries, bought items to the pantry. **Remove**
   beside it deletes the ticked items instead.
-- **Add** with **+ Add item** at the bottom of a grocery list: type on the keys, or write one item with the pen.
+- **Add** with the **+ Add item** box above the pantry or a grocery list: type the item and tap **Add to ...**. The
+  box stays open for the next item; **Done** closes it.
 - **Hold** an item to rename it, change its quantity or delete it.
 - **Settings** (the gear): ticked items last, and scrolling instead of pages.
 
-| Ticking and moving | Adding by pen | Settings |
-|---|---|---|
-| <img src="docs/screenshots/remarkable-groceries.png" alt="A grocery list with three items ticked and the row that moves them to the pantry" width="260"> | <img src="docs/screenshots/remarkable-add.png" alt="An item written by pen on the line at the bottom of a grocery list" width="260"> | <img src="docs/screenshots/remarkable-settings.png" alt="The settings screen: ticked items stay in place or go to the bottom, long lists as pages or scrolling" width="260"> |
+| Ticking and moving | Settings |
+|---|---|
+| <img src="docs/screenshots/remarkable-groceries.png" alt="A grocery list with three items ticked and the row that moves them to the pantry" width="260"> | <img src="docs/screenshots/remarkable-settings.png" alt="The settings screen: ticked items stay in place or go to the bottom, long lists as pages or scrolling" width="260"> |
 
 ## Compatibility
 
