@@ -9,17 +9,26 @@ each only when it has content, with bullets `- **Topic:** what changed, naming t
 
 ### Highlights
 
-The first public release: the server and the reMarkable app, installed from this repository's releases.
+The first public release: the app on the reMarkable. Its server is the Paprika integration of
+[rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs), set up in that server's web app.
 
 ### New
 
-- **Lists on the reMarkable (Server, reMarkable):** the pantry and the grocery lists by aisle, with ticking, moving between
-  pantry and groceries, renaming, quantities and deleting.
-- **Adding items (reMarkable):** a box above the pantry and above every grocery list takes one typed item after
-  another.
-- **Live updates (Server, reMarkable):** a change made in a Paprika app shows on the reMarkable by itself.
+- **Lists on the reMarkable:** the pantry and the grocery lists by aisle, with ticking, moving between pantry and
+  groceries, renaming, quantities and deleting.
+- **Adding items:** a box above the pantry and above every grocery list takes one typed item after another.
+- **Live updates:** a change made in a Paprika app shows on the reMarkable by itself.
+- **The app's version:** the settings screen names it.
+
+### Improved
+
+- **One server:** the app's server is rmfakecloud-rs, whose Paprika page connects the Paprika account, makes the
+  app's `config.qml` and offers the app. The project's own server (the image `ghcr.io/maymipr/rmpaprika`, a release
+  candidate only) is retired and gets no further versions: connect Paprika in rmfakecloud-rs, put its `config.qml`
+  on the reMarkable, then stop the old container ([docs/INSTALL.md](docs/INSTALL.md)).
+- **No pen:** adding an item by pen is removed; items are typed.
 
 ### Known issues
 
 - **No official API:** the server uses the sync addresses of the Paprika apps and can stop working when Paprika
-  changes them. `server/tools/paprika_check.py` tests them.
+  changes them.

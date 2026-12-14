@@ -1,5 +1,5 @@
 // Gate test for rMPaprika: can a plain AppLoad app (QML only, no backend) read its
-// settings file and talk to the rMPaprika Server on your server? It runs four checks and prints
+// settings file and talk to the server (rmfakecloud-rs)? It runs four checks and prints
 // the result of each. Nothing is changed on your server; every request is a read.
 import QtQuick 2.5
 

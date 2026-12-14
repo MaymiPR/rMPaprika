@@ -1,6 +1,7 @@
 // rMPaprika: the Paprika pantry and grocery lists on the reMarkable, as an AppLoad app.
 //
-// The app holds no data and no rules. It draws what the rMPaprika Server on your server sends
+// The app holds no data and no rules. It draws what the server sends (rmfakecloud-rs, its Paprika integration:
+// GitHub MaymiPR/rmfakecloud-rs)
 // (GET /api/state), sends each change back (POST /api/toggle, /api/move, /api/remove, /api/add,
 // /api/edit, /api/delete) and keeps one request open so that changes made on a phone show up by themselves
 // (long polling: GET /api/state?version=V&wait=25).
@@ -26,6 +27,7 @@ Rectangle {
     // ---------- settings and state ----------
     readonly property string configPath: "file:///home/root/.config/rmpaprika/config.qml"
     readonly property real u: width / 954            // one unit = one pixel on the Paper Pro Move
+    readonly property string appVersion: "1.0.0"     // written by scripts/bump_version.py
     property var config: null
     property bool alive: true
     property var pollXhr: null
@@ -543,6 +545,7 @@ Rectangle {
             Text { visible: !root.store; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 24 * u; color: "#707070"
                    text: "These choices last until the app closes. To keep them, set tickedLast and scrolling in config.qml." }
             Button { label: "Done"; strong: true; width: parent.width; onTapped: root.choosing = false }
+            Text { text: "rMPaprika " + root.appVersion; font.pixelSize: 24 * u; color: "#707070" }
         }
     }
 
