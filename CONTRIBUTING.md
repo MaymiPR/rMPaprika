@@ -71,3 +71,5 @@ version.
   app is the Paprika integration of rmfakecloud-rs, which replaced the project's own server (the image
   `ghcr.io/maymipr/rmpaprika`, last built for 1.0.0-rc.1).
 - CI has no test job: the app has no rules of its own to test, and is tried on a device.
+- The app in `remarkable/` is QML, not Rust, because AppLoad runs QML apps.
+- The scripts in `scripts/` are Python, not Rust, so this repository needs no Rust toolchain.
