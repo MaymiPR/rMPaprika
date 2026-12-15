@@ -70,16 +70,24 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                 objectName: "openRmPaprika"
                 text: "Paprika"
                 // The sidebar draws only its own icons (through its image provider), so the entry starts with one of
-                // them and then gets the rMPaprika mark (docs/branding/rmpaprika-mark.svg, held here) put into the
-                // picture inside its icon, the way rMObsidian sets its menu icons.
+                // them and then gets the rMPaprika mark (docs/branding/rmpaprika-mark.svg with its viewBox cropped to
+                // the drawing, held here) put into the picture inside its icon, the way rMObsidian sets its menu icons.
+                // The picture keeps the size the stock icon was drawn at, so the mark is as large as its neighbours.
                 iconSource: "qrc:/ark/icons/formatting_checkbox"
-                readonly property string markIcon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiBmaWxsPSJub25lIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9InJNUGFwcmlrYSI+PHRpdGxlPnJNUGFwcmlrYTwvdGl0bGU+PHJlY3QgeD0iMTkiIHk9IjciIHdpZHRoPSI1OCIgaGVpZ2h0PSI4MiIgcng9IjExIiBzdHJva2U9IiMxNjE2MUEiIHN0cm9rZS13aWR0aD0iNSIvPjxwYXRoIGQ9Ik00MCA0MSBDMzQgNDUgMzMgNTUgMzggNjMgQzQzIDcwLjUgNTIgNzQgNjIuNSA3MyBDNTcgNjggNTQuNSA2MiA1NC41IDU0IEM1NC41IDQ2LjUgNTIuNSA0MSA0Ny41IDM5LjUgQzQ0LjUgMzguNiA0MiAzOS41IDQwIDQxIFoiIGZpbGw9IiMxNjE2MUEiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ0LjUgMzguNSBDNDQgMzMuNSA0NiAyOS41IDUxIDI3LjUiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNNDAuNSA1MCBDNDAgNTUgNDIgNjAgNDUuNSA2My41IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
+                readonly property string markIcon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjQgNCA4OCA4OCIgd2lkdGg9Ijg4IiBoZWlnaHQ9Ijg4IiBmaWxsPSJub25lIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9InJNUGFwcmlrYSI+PHRpdGxlPnJNUGFwcmlrYTwvdGl0bGU+PHJlY3QgeD0iMTkiIHk9IjciIHdpZHRoPSI1OCIgaGVpZ2h0PSI4MiIgcng9IjExIiBzdHJva2U9IiMxNjE2MUEiIHN0cm9rZS13aWR0aD0iNSIvPjxwYXRoIGQ9Ik00MCA0MSBDMzQgNDUgMzMgNTUgMzggNjMgQzQzIDcwLjUgNTIgNzQgNjIuNSA3MyBDNTcgNjggNTQuNSA2MiA1NC41IDU0IEM1NC41IDQ2LjUgNTIuNSA0MSA0Ny41IDM5LjUgQzQ0LjUgMzguNiA0MiAzOS41IDQwIDQxIFoiIGZpbGw9IiMxNjE2MUEiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ0LjUgMzguNSBDNDQgMzMuNSA0NiAyOS41IDUxIDI3LjUiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNNDAuNSA1MCBDNDAgNTUgNDIgNjAgNDUuNSA2My41IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
                 function drawMark() {
-                    var found = false;
+                    var found = false, size = "";
                     var walk = function (item, depth) {
                         if (!item || found || depth > 6) return;
                         if (String(item).indexOf("QQuickImage") === 0 && String(item.source).indexOf("image:" + "/" + "/arkimageprovider/") === 0) {
+                            // the size the stock picture is shown at; the token size (48) only when it is not laid out yet
+                            var w = item.paintedWidth || item.width || 48, h = item.paintedHeight || item.height || 48;
+                            item.fillMode = Image.PreserveAspectFit;
+                            item.sourceSize = Qt.size(w, h);
+                            item.width = w;
+                            item.height = h;
                             item.source = markIcon;
+                            size = w + "x" + h;
                             found = true;
                             return;
                         }
@@ -88,7 +96,7 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                     };
                     try {
                         walk(openRmPaprika, 0);
-                        console.log("rMPaprika: sidebar icon drawn: " + found);
+                        console.log("rMPaprika: sidebar icon drawn: " + found + (size ? " at " + size : ""));
                     } catch (e) {
                         console.log("rMPaprika: sidebar icon not drawn: " + e);
                     }
