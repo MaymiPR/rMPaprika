@@ -44,6 +44,8 @@ Rectangle {
     // addresses so that the app is one text file (build.sh fills the next line; keep it on one line).
     property var inlineIcons: ({})
     function iconUrl(name) { return inlineIcons[name] || ("icons/" + name + ".png"); }
+    // The logo in the header: docs/branding/rmpaprika-mark.svg with its viewBox cropped to the drawing (63 by 87).
+    readonly property string logoSvg: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjE2LjUgNC41IDYzIDg3IiB3aWR0aD0iNjMiIGhlaWdodD0iODciIGZpbGw9Im5vbmUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0ick1QYXByaWthIj48dGl0bGU+ck1QYXByaWthPC90aXRsZT48cmVjdCB4PSIxOSIgeT0iNyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjgyIiByeD0iMTEiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSI1Ii8+PHBhdGggZD0iTTQwIDQxIEMzNCA0NSAzMyA1NSAzOCA2MyBDNDMgNzAuNSA1MiA3NCA2Mi41IDczIEM1NyA2OCA1NC41IDYyIDU0LjUgNTQgQzU0LjUgNDYuNSA1Mi41IDQxIDQ3LjUgMzkuNSBDNDQuNSAzOC42IDQyIDM5LjUgNDAgNDEgWiIgZmlsbD0iIzE2MTYxQSIgc3Ryb2tlPSIjMTYxNjFBIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDQuNSAzOC41IEM0NCAzMy41IDQ2IDI5LjUgNTEgMjcuNSIgc3Ryb2tlPSIjMTYxNjFBIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik00MC41IDUwIEM0MCA1NSA0MiA2MCA0NS41IDYzLjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg=="
     property var requests: []                        // every request on its way, so that unloading can stop them
 
     property var sections: []                        // as sent by the server
@@ -415,10 +417,11 @@ Rectangle {
     Item {
         id: header
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: 28 * u }
-        height: 96 * u
-        // the app's own icon, the one AppLoad shows, left of the name
-        Image { id: logo; anchors.verticalCenter: parent.verticalCenter; width: 72 * u; height: 72 * u
-                source: root.iconUrl("logo"); smooth: true; mipmap: true }
+        height: 116 * u
+        // the app's logo, cropped to the drawing, 108 high, left of the name
+        Image { id: logo; anchors.verticalCenter: parent.verticalCenter; height: 108 * u; width: Math.round(height * 63 / 87)
+                sourceSize: Qt.size(width, height); fillMode: Image.PreserveAspectFit
+                source: root.logoSvg; smooth: true }
         Text { id: title; anchors { left: logo.right; leftMargin: 16 * u; verticalCenter: parent.verticalCenter }
                text: "rMPaprika"
                font.pixelSize: 46 * u; font.bold: true; color: "black" }

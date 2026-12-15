@@ -4,6 +4,5 @@
         <file>ui/icons/refresh.png</file>
         <file>ui/icons/settings.png</file>
         <file>ui/icons/close.png</file>
-        <file alias="ui/icons/logo.png">icon.png</file>
     </qresource>
 </RCC>

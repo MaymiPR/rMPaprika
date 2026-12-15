@@ -14,9 +14,8 @@ echo "built output/rmpaprika"
 # text file, its pictures held in it as data addresses (tablet/setup.sh of rmfakecloud-rs carries both as text).
 mkdir -p output/sidebar/rmpaprika
 icons=""
-for f in ui/icons/*.png icon.png; do
+for f in ui/icons/*.png; do
     name=$(basename "$f" .png)
-    [ "$f" = icon.png ] && name=logo
     icons="$icons\"$name\": \"data:image/png;base64,$(base64 < "$f" | tr -d '\n')\", "
 done
 awk -v map="{ ${icons%, } }" '/^    property var inlineIcons: \(\{\}\)$/ { print "    property var inlineIcons: (" map ")"; done = 1; next } { print } END { if (!done) exit 1 }' \
