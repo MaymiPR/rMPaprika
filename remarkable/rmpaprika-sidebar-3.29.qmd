@@ -70,11 +70,11 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                 objectName: "openRmPaprika"
                 text: "Paprika"
                 // The sidebar draws only its own icons (through its image provider), so the entry starts with one of
-                // them and then gets the rMPaprika mark (docs/branding/rmpaprika-mark.svg with its viewBox cropped to
-                // the drawing, held here) put into the picture inside its icon, the way rMObsidian sets its menu icons.
-                // The picture keeps the size the stock icon was drawn at, so the mark is as large as its neighbours.
+                // them and then gets the rMPaprika glyph (docs/branding/rmpaprika-glyph.svg, held here: the mark drawn
+                // in the stock icons' 48 box with their 3-wide lines and a solid pepper) put into the picture inside its
+                // icon, the way rMObsidian sets its menu icons. The picture keeps the size the stock icon was drawn at.
                 iconSource: "qrc:/ark/icons/formatting_checkbox"
-                readonly property string markIcon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjQgNCA4OCA4OCIgd2lkdGg9Ijg4IiBoZWlnaHQ9Ijg4IiBmaWxsPSJub25lIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9InJNUGFwcmlrYSI+PHRpdGxlPnJNUGFwcmlrYTwvdGl0bGU+PHJlY3QgeD0iMTkiIHk9IjciIHdpZHRoPSI1OCIgaGVpZ2h0PSI4MiIgcng9IjExIiBzdHJva2U9IiMxNjE2MUEiIHN0cm9rZS13aWR0aD0iNSIvPjxwYXRoIGQ9Ik00MCA0MSBDMzQgNDUgMzMgNTUgMzggNjMgQzQzIDcwLjUgNTIgNzQgNjIuNSA3MyBDNTcgNjggNTQuNSA2MiA1NC41IDU0IEM1NC41IDQ2LjUgNTIuNSA0MSA0Ny41IDM5LjUgQzQ0LjUgMzguNiA0MiAzOS41IDQwIDQxIFoiIGZpbGw9IiMxNjE2MUEiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ0LjUgMzguNSBDNDQgMzMuNSA0NiAyOS41IDUxIDI3LjUiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNNDAuNSA1MCBDNDAgNTUgNDIgNjAgNDUuNSA2My41IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
+                readonly property string markIcon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiBmaWxsPSJub25lIj48cmVjdCB4PSI3LjUiIHk9IjMuNSIgd2lkdGg9IjMzIiBoZWlnaHQ9IjQxIiByeD0iNiIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIzIi8+PGcgdHJhbnNmb3JtPSJtYXRyaXgoMC43IDAgMCAwLjcgLTkuNiAtMTAuNykiPjxwYXRoIGQ9Ik00MCA0MSBDMzQgNDUgMzMgNTUgMzggNjMgQzQzIDcwLjUgNTIgNzQgNjIuNSA3MyBDNTcgNjggNTQuNSA2MiA1NC41IDU0IEM1NC41IDQ2LjUgNTIuNSA0MSA0Ny41IDM5LjUgQzQ0LjUgMzguNiA0MiAzOS41IDQwIDQxIFoiIGZpbGw9ImJsYWNrIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjQuMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik00NC41IDM4LjUgQzQ0IDMzLjUgNDYgMjkuNSA1MSAyNy41IiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48L3N2Zz4="
                 function drawMark() {
                     var found = false, size = "";
                     var walk = function (item, depth) {
