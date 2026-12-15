@@ -395,7 +395,11 @@ Rectangle {
         id: header
         anchors { top: parent.top; left: parent.left; right: parent.right; margins: 28 * u }
         height: 96 * u
-        Text { id: title; anchors.verticalCenter: parent.verticalCenter; text: "rMPaprika"
+        // the app's own icon, the one AppLoad shows, left of the name
+        Image { id: logo; anchors.verticalCenter: parent.verticalCenter; width: 72 * u; height: 72 * u
+                source: "icons/logo.png"; smooth: true; mipmap: true }
+        Text { id: title; anchors { left: logo.right; leftMargin: 16 * u; verticalCenter: parent.verticalCenter }
+               text: "rMPaprika"
                font.pixelSize: 46 * u; font.bold: true; color: "black" }
         Text { anchors { left: title.right; right: icons.left; verticalCenter: parent.verticalCenter; margins: 20 * u }
                text: root.statusLine; font.pixelSize: 24 * u; color: "black"; wrapMode: Text.Wrap
