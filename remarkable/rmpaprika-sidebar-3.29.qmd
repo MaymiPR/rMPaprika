@@ -15,7 +15,8 @@
 ; file list shows, and closing it unloads it after it has stopped its timers and requests.
 ;
 ; Hook points are AppLoad's own on 3.29.1 (the Navigator's search Loader, the sidebar's
-; integrations foldout), so the entry sits next to AppLoad's when both are installed.
+; integrations foldout), so the entry sits next to AppLoad's when both are installed. The journal says
+; whether the entry's icon was drawn ("rMPaprika: sidebar icon drawn: true").
 ; SPDX-License-Identifier: AGPL-3.0-only
 
 AFFECT /qml/device/view/navigator/Navigator.qml
@@ -68,7 +69,34 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                 id: openRmPaprika
                 objectName: "openRmPaprika"
                 text: "Paprika"
-                iconSource: "file:///home/root/.local/share/rmpaprika/icon.svg"
+                // The sidebar draws only its own icons (through its image provider), so the entry starts with one of
+                // them and then gets the rMPaprika mark (docs/branding/rmpaprika-mark.svg, held here) put into the
+                // picture inside its icon, the way rMObsidian sets its menu icons.
+                iconSource: "qrc:/ark/icons/formatting_checkbox"
+                readonly property string markIcon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA5NiA5NiIgd2lkdGg9Ijk2IiBoZWlnaHQ9Ijk2IiBmaWxsPSJub25lIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9InJNUGFwcmlrYSI+PHRpdGxlPnJNUGFwcmlrYTwvdGl0bGU+PHJlY3QgeD0iMTkiIHk9IjciIHdpZHRoPSI1OCIgaGVpZ2h0PSI4MiIgcng9IjExIiBzdHJva2U9IiMxNjE2MUEiIHN0cm9rZS13aWR0aD0iNSIvPjxwYXRoIGQ9Ik00MCA0MSBDMzQgNDUgMzMgNTUgMzggNjMgQzQzIDcwLjUgNTIgNzQgNjIuNSA3MyBDNTcgNjggNTQuNSA2MiA1NC41IDU0IEM1NC41IDQ2LjUgNTIuNSA0MSA0Ny41IDM5LjUgQzQ0LjUgMzguNiA0MiAzOS41IDQwIDQxIFoiIGZpbGw9IiMxNjE2MUEiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSIzIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+PHBhdGggZD0iTTQ0LjUgMzguNSBDNDQgMzMuNSA0NiAyOS41IDUxIDI3LjUiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSI1IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cGF0aCBkPSJNNDAuNSA1MCBDNDAgNTUgNDIgNjAgNDUuNSA2My41IiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4="
+                function drawMark() {
+                    var found = false;
+                    var walk = function (item, depth) {
+                        if (!item || found || depth > 6) return;
+                        if (String(item).indexOf("QQuickImage") === 0 && String(item.source).indexOf("image:" + "/" + "/arkimageprovider/") === 0) {
+                            item.source = markIcon;
+                            found = true;
+                            return;
+                        }
+                        var kids = item.children || [];
+                        for (var i = 0; i < kids.length; i++) walk(kids[i], depth + 1);
+                    };
+                    try {
+                        walk(openRmPaprika, 0);
+                        console.log("rMPaprika: sidebar icon drawn: " + found);
+                    } catch (e) {
+                        console.log("rMPaprika: sidebar icon not drawn: " + e);
+                    }
+                }
+                // a change of state (selected, pressed) draws the icon again with the sidebar's picture: put the mark back
+                onStateChanged: {
+                    if (rmPaprikaMark.status === Image.Ready) Qt.callLater(drawMark);
+                }
                 enabled: true
                 onClicked: {
                     root.toggle();
@@ -76,6 +104,18 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                 }
                 Layout.preferredHeight: Common.Values.navigatorSidebarItemHeight
                 Layout.preferredWidth: parent.width
+            }
+            // the mark, loaded once out of sight: the entry takes it only when it loaded
+            Image {
+                id: rmPaprikaMark
+                visible: false
+                width: 0
+                height: 0
+                source: openRmPaprika.markIcon
+                onStatusChanged: {
+                    if (status === Image.Ready) Qt.callLater(openRmPaprika.drawMark);
+                    else if (status === Image.Error) console.log("rMPaprika: sidebar icon not drawn: the mark did not load");
+                }
             }
         }
     END TRAVERSE
