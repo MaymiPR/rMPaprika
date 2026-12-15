@@ -70,22 +70,27 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                 objectName: "openRmPaprika"
                 text: "Paprika"
                 // The sidebar draws only its own icons (through its image provider), so the entry starts with one of
-                // them and then gets the rMPaprika glyph (docs/branding/rmpaprika-glyph.svg, held here: the mark drawn
-                // in the stock icons' 48 box with their 3-wide lines and a solid pepper) put into the picture inside its
-                // icon, the way rMObsidian sets its menu icons. The picture keeps the size the stock icon was drawn at.
+                // them and then gets the rMPaprika logo (docs/branding/rmpaprika-mark.svg, its viewBox cropped to the
+                // drawing with no margin, held here) put into the picture inside its icon, the way rMObsidian sets its
+                // menu icons. The logo is tall and light, so its picture is 64 high (the row is 120) and centred on the
+                // 48 box the stock icons use; the box itself, and so the text beside it, stays where it is.
                 iconSource: "qrc:/ark/icons/formatting_checkbox"
-                readonly property string markIcon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiBmaWxsPSJub25lIj48cmVjdCB4PSI3LjUiIHk9IjMuNSIgd2lkdGg9IjMzIiBoZWlnaHQ9IjQxIiByeD0iNiIgc3Ryb2tlPSJibGFjayIgc3Ryb2tlLXdpZHRoPSIzIi8+PGcgdHJhbnNmb3JtPSJtYXRyaXgoMC43IDAgMCAwLjcgLTkuNiAtMTAuNykiPjxwYXRoIGQ9Ik00MCA0MSBDMzQgNDUgMzMgNTUgMzggNjMgQzQzIDcwLjUgNTIgNzQgNjIuNSA3MyBDNTcgNjggNTQuNSA2MiA1NC41IDU0IEM1NC41IDQ2LjUgNTIuNSA0MSA0Ny41IDM5LjUgQzQ0LjUgMzguNiA0MiAzOS41IDQwIDQxIFoiIGZpbGw9ImJsYWNrIiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjQuMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPjxwYXRoIGQ9Ik00NC41IDM4LjUgQzQ0IDMzLjUgNDYgMjkuNSA1MSAyNy41IiBzdHJva2U9ImJsYWNrIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvZz48L3N2Zz4="
+                readonly property string markIcon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjE2LjUgNC41IDYzIDg3IiB3aWR0aD0iNjMiIGhlaWdodD0iODciIGZpbGw9Im5vbmUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0ick1QYXByaWthIj48dGl0bGU+ck1QYXByaWthPC90aXRsZT48cmVjdCB4PSIxOSIgeT0iNyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjgyIiByeD0iMTEiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSI1Ii8+PHBhdGggZD0iTTQwIDQxIEMzNCA0NSAzMyA1NSAzOCA2MyBDNDMgNzAuNSA1MiA3NCA2Mi41IDczIEM1NyA2OCA1NC41IDYyIDU0LjUgNTQgQzU0LjUgNDYuNSA1Mi41IDQxIDQ3LjUgMzkuNSBDNDQuNSAzOC42IDQyIDM5LjUgNDAgNDEgWiIgZmlsbD0iIzE2MTYxQSIgc3Ryb2tlPSIjMTYxNjFBIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDQuNSAzOC41IEM0NCAzMy41IDQ2IDI5LjUgNTEgMjcuNSIgc3Ryb2tlPSIjMTYxNjFBIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik00MC41IDUwIEM0MCA1NSA0MiA2MCA0NS41IDYzLjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg=="
                 function drawMark() {
                     var found = false, size = "";
                     var walk = function (item, depth) {
                         if (!item || found || depth > 6) return;
                         if (String(item).indexOf("QQuickImage") === 0 && String(item.source).indexOf("image:" + "/" + "/arkimageprovider/") === 0) {
-                            // the size the stock picture is shown at; the token size (48) only when it is not laid out yet
-                            var w = item.paintedWidth || item.width || 48, h = item.paintedHeight || item.height || 48;
+                            // 64 high, as wide as the logo's proportions (63 by 87) give, centred on the icon's box
+                            var h = 64, w = Math.round(h * 63 / 87);
+                            var box = item.parent;
+                            var bw = (box && box.width) || 48, bh = (box && box.height) || 48;
                             item.fillMode = Image.PreserveAspectFit;
                             item.sourceSize = Qt.size(w, h);
                             item.width = w;
                             item.height = h;
+                            item.x = Math.round((bw - w) / 2);
+                            item.y = Math.round((bh - h) / 2);
                             item.source = markIcon;
                             size = w + "x" + h;
                             found = true;
