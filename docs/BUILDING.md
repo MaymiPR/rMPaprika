@@ -16,11 +16,12 @@ The script runs [`rcc`](https://doc.qt.io/qt-6/rcc.html) with `--binary --no-com
 and Ubuntu it is `/usr/lib/qt6/libexec/rcc` from `qt6-base-dev-tools`. Without compression the file loads on a
 reMarkable whose Qt lacks the newer compression.
 
-The same script writes `remarkable/rmpaprika/output/sidebar/`: `rmpaprika/rmpaprika.qml`, the app as one text file with its pictures held in it as data addresses, and [`rmpaprika-sidebar-3.29.qmd`](../remarkable/rmpaprika-sidebar-3.29.qmd), the
-qt-resource-rebuilder patch that adds the sidebar entry. The sidebar draws only its own icons, so the patch holds the
-logo ([`docs/branding/rmpaprika-mark.svg`](branding/rmpaprika-mark.svg), cropped to the drawing) and sets it into the
-entry's icon once it has loaded, 64 high and centred on the stock icons' 48 box. The patch loads the app with a `Loader` only while it is
-open and calls the app's `unloading()` before it lets it go, the same contract AppLoad uses.
+The same script writes `remarkable/rmpaprika/output/sidebar/`: `rmpaprika/rmpaprika.qml`, the app as one text file with
+its pictures held in it as data addresses, and [`rmpaprika-sidebar-3.29.qmd`](../remarkable/rmpaprika-sidebar-3.29.qmd),
+the qt-resource-rebuilder patch that adds the sidebar entry. The sidebar draws only its own icons, so the patch holds
+the logo ([`docs/branding/rmpaprika-mark.svg`](branding/rmpaprika-mark.svg), cropped to the drawing) and sets it into
+the entry's icon once it has loaded, 64 high and centred on the stock icons' 48 box. The patch loads the app with a
+`Loader` only while it is open and calls the app's `unloading()` before it lets it go, the same contract AppLoad uses.
 
 `remarkable/gate-test/` is a small test app with four checks: can an AppLoad app on your reMarkable reach the server?
 
