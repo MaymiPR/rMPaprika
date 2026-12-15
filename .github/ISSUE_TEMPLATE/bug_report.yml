@@ -26,14 +26,14 @@ body:
     id: part
     attributes:
       label: Part
-      options: [Server, reMarkable, Not sure]
+      options: [The app on the reMarkable, The server (rmfakecloud-rs), Not sure]
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: rMPaprika version
-      description: The first line the server logs when it starts names its version.
+      description: The app's settings screen (the gear) names its version.
       placeholder: "1.x.y"
     validations:
       required: true
@@ -47,11 +47,11 @@ body:
   - type: input
     id: host
     attributes:
-      label: Where the server runs
-      placeholder: "Raspberry Pi 5, Debian 13, Docker 29"
+      label: The server and its version
+      placeholder: "rmfakecloud-rs 1.x.y"
   - type: textarea
     id: log
     attributes:
       label: Log lines
-      description: "The server's lines around the time it happened: docker compose logs --tail 80 rmpaprika. Remove anything private."
+      description: "What the app's header said, and the server's lines around the time it happened (they start with paprika). Remove anything private."
       render: text

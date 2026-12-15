@@ -1,17 +1,18 @@
 # Security
 
-rMPaprika Server holds the login of a Paprika account and, when handwriting is used, the keys of a MyScript
-account, and answers the reMarkable on its API with a token. A way to read one of them, to reach the API without the
-token, or to make the server or the app run something from the content of a list, is a security bug.
+The rMPaprika app holds, on the reMarkable, the address of its server and a token for it. The server, the Paprika
+integration of [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs), holds the login of the Paprika account. A
+way to read the token, or to make the app run something from the content of a list, is a security bug of this
+project; a way to read the login or to reach the API without the token is one of rmfakecloud-rs, reported there.
 
 Please report one privately with GitHub's **Report a vulnerability** button (Security tab > Advisories), not in a
-public issue. Include the part and its version, the reMarkable's software version, and the steps that trigger it. Leave
+public issue. Include the app's version, the reMarkable's software version, and the steps that trigger it. Leave
 out your own host names, addresses, logins and tokens.
 
 Fixes go into the next release; only the latest release is supported.
 
 Every release lists its files in `SHA256SUMS.txt` and carries GitHub build provenance attestations
-(`gh attestation verify <file> --repo MaymiPR/rMPaprika`). The image is `ghcr.io/maymipr/rmpaprika`; no other image
-and no other download location is the project's.
+(`gh attestation verify <file> --repo MaymiPR/rMPaprika`). No other download location is the project's. The image
+`ghcr.io/maymipr/rmpaprika` held the project's own server up to 1.0.0-rc.1 and gets no further versions.
 
-The values in `.env` are secrets: the file is readable by its owner only and is never attached to an issue.
+`config.qml` holds a secret: it is readable by the reMarkable's own user only and is never attached to an issue.

@@ -19,16 +19,16 @@ IDENTITY = ['-c', 'user.name=Maymi', '-c', 'user.email=159730528+MaymiPR@users.n
 # group is the version.
 PROJECT_ID = 'rmpaprika'
 VERSION_FILES = [
-    ('server/rmpaprika_server.py', r'^VERSION = "([^"]+)"'),
+    ('remarkable/rmpaprika/ui/rmpaprika.qml', r'^\s*readonly property string appVersion: "([^"]+)"'),
 ]
 RELEASE_FOOTER = """
-**Holds:** the image `ghcr.io/maymipr/rmpaprika:{version}` (amd64 and arm64) and the reMarkable app
-`rmpaprika-{version}-remarkable.zip`, an AppLoad app.
+**Holds:** the reMarkable app `rmpaprika-{version}-remarkable.zip`, an AppLoad app. Its server is the Paprika
+integration of [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs).
 
 **Tested on** the reMarkable Paper Pro Move only.
 
 **Install:** follow [docs/INSTALL.md](https://github.com/MaymiPR/rMPaprika/blob/{version}/docs/INSTALL.md). Every
-file is listed in `SHA256SUMS.txt`; `VERSIONS.txt` lists what the image was built from.
+file is listed in `SHA256SUMS.txt`.
 """
 # Project block end
 
