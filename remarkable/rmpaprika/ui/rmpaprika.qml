@@ -2,8 +2,7 @@
 //
 // The app holds no data and no rules. It draws what the rMPaprika Server on your server sends
 // (GET /api/state), sends each change back (POST /api/toggle, /api/move, /api/remove, /api/add,
-// /api/write, /api/edit, /api/delete, /api/review)
-// and keeps one request open so that changes made on a phone show up by themselves
+// /api/edit, /api/delete) and keeps one request open so that changes made on a phone show up by themselves
 // (long polling: GET /api/state?version=V&wait=25).
 //
 // The address and token are read from /home/root/.config/rmpaprika/config.qml (see
@@ -38,7 +37,7 @@ Rectangle {
     property string problem: ""                      // shown in the header when not empty
     property bool sending: false
     property real pausedUntil: 0
-    property bool typing: false                      // the add-item keyboard is open
+    property bool typing: false                      // the keyboard is open: adding items, or editing one
     property string typed: ""
     property bool shift: false
     property bool symbols: false
@@ -52,7 +51,6 @@ Rectangle {
     property string field: "name"                    // which box the keys type into: "name" or "qty"
     property string typedQty: ""
     property bool confirmDelete: false
-    property bool penMode: false                     // add by writing instead of typing
     property var store: null                         // keeps the two choices between launches, if available
     property bool confirmRemove: false               // "Remove" was tapped once; a second tap deletes
     property bool checking: false                    // a "check Paprika now" request is on its way
@@ -69,15 +67,13 @@ Rectangle {
             var group = section.groups[g];
             if (group.name) out.push({ kind: "group", text: group.name });
             var items = group.items.slice();
-            items.sort(function (a, b) {             // reviews keep their place; the rest by name
-                var ra = a.uid.indexOf("review:") === 0, rb = b.uid.indexOf("review:") === 0;
-                if (ra || rb) return 0;
+            items.sort(function (a, b) {
                 if (root.tickedLast && !!a.checked !== !!b.checked) return a.checked ? 1 : -1;
                 return a.text.toLowerCase().localeCompare(b.text.toLowerCase());
             });
             for (var i = 0; i < items.length; i++) {
                 var it = items[i];
-                out.push({ kind: it.uid.indexOf("review:") === 0 ? "review" : "item", uid: it.uid,
+                out.push({ kind: "item", uid: it.uid,
                            text: it.text, detail: it.detail || "", dim: !!it.dim, checked: !!it.checked });
             }
         }
@@ -217,8 +213,6 @@ Rectangle {
         var a = store.value("tickedLast"), b = store.value("scrolling");
         if (a !== undefined) tickedLast = (a === true || a === "true");
         if (b !== undefined) scrolling = (b === true || b === "true");
-        var c = store.value("penMode");
-        if (c !== undefined) penMode = (c === true || c === "true");
     }
     function choose(name, value) {
         if (name === "tickedLast") tickedLast = value; else scrolling = value;
@@ -265,7 +259,6 @@ Rectangle {
     Timer { id: forget; interval: 5000; repeat: false
             onTriggered: { root.confirmRemove = false; root.confirmDelete = false; } }
     onCurrentKeyChanged: confirmRemove = false
-    function review(uid, accept) { post("/api/review", { list: currentKey, id: uid.slice(7), accept: accept }); }
     function closeKeyboard() {
         typing = false; typed = ""; typedQty = ""; field = "name"; editing = null
         shift = false; symbols = false; confirmDelete = false
@@ -277,9 +270,14 @@ Rectangle {
     function backspace() {
         if (field === "qty") typedQty = typedQty.slice(0, -1); else typed = typed.slice(0, -1);
     }
-    function addTyped() {
-        var name = typed.trim();
+    function openAdd() {                             // a tap on the add box above the list
+        if (typing && !editing) return;
         closeKeyboard();
+        typing = true;
+    }
+    function addTyped() {                            // the box stays open for the next item; Done closes it
+        var name = typed.trim();
+        typed = ""; shift = false;
         if (name) post("/api/add", { list: currentKey, name: name });
     }
     function openEdit(row) {                         // long press on an item
@@ -287,7 +285,6 @@ Rectangle {
         editing = { uid: row.uid };
         typed = row.text;
         typedQty = row.detail;
-        penMode = false;
         typing = true;
     }
     function saveEdit() {
@@ -303,23 +300,13 @@ Rectangle {
         closeKeyboard();
         post("/api/delete", body);
     }
-    function sendWriting(strokes) {                  // pen strokes, scaled to the 226 dpi the server tells MyScript
-        var k = 226 / (264 * u), out = [];
-        for (var i = 0; i < strokes.length; i++) {
-            var line = [];
-            for (var j = 0; j < strokes[i].length; j++) line.push([strokes[i][j][0] * k, strokes[i][j][1] * k, 0.5]);
-            if (line.length) out.push(line);
-        }
-        closeKeyboard();
-        if (out.length) post("/api/write", { list: currentKey, strokes: out });
-    }
     function tabLabel(sec) {                         // a list shows how many items are still to buy
         if (sec.kind !== "list") return sec.title;
         var n = 0;
         for (var g = 0; g < sec.groups.length; g++)
             for (var i = 0; i < sec.groups[g].items.length; i++) {
                 var it = sec.groups[g].items[i];
-                if (!it.checked && it.uid.indexOf("review:") !== 0) n++;
+                if (!it.checked) n++;
             }
         return n ? sec.title + "  " + n : sec.title;
     }
@@ -385,6 +372,22 @@ Rectangle {
         }
     }
 
+    // a text box of the app's own keyboard: the add box above the list, and the boxes of an item being edited
+    component Field: Rectangle {
+        id: fieldBox
+        property string value: ""
+        property string hint: ""
+        property bool active: false
+        signal tapped
+        height: 96 * root.u; radius: 10 * root.u
+        border.width: (active ? 5 : 2) * root.u; border.color: "black"
+        Text { anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
+               text: fieldBox.value ? fieldBox.value + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
+               font.pixelSize: 34 * root.u; elide: Text.ElideLeft
+               color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
+        MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
+    }
+
     // ---------- header ----------
     Item {
         id: header
@@ -422,10 +425,22 @@ Rectangle {
     Rectangle { id: rule; anchors { top: tabs.bottom; left: parent.left; right: parent.right }
                 height: 3 * u; color: "black" }
 
+    // ---------- adding an item: a box above the list, the same for the pantry and every grocery list ----------
+    Field {
+        id: adder
+        readonly property bool open: root.typing && !root.editing
+        anchors { top: rule.bottom; left: parent.left; right: parent.right; margins: 28 * u }
+        visible: !!(root.section && root.section.write_in)
+        height: visible ? 96 * u : 0
+        value: open ? root.typed : ""; active: open; hint: "+ Add item"
+        onTapped: root.openAdd()
+    }
+
     // ---------- move and remove: always in the same place, so the list never jumps ----------
     Item {
         id: actions
-        anchors { top: rule.bottom; left: parent.left; right: parent.right; margins: 28 * u }
+        anchors { top: adder.bottom; left: parent.left; right: parent.right; margins: 28 * u
+                  topMargin: (adder.visible ? 16 : 0) * u }
         height: 88 * u
         readonly property var action: (root.section && root.section.actions.length) ? root.section.actions[0] : null
         readonly property int ticked: {
@@ -493,7 +508,7 @@ Rectangle {
                            elide: Text.ElideRight; horizontalAlignment: Text.AlignRight }
                     Text { id: name; visible: modelData.kind !== "group"
                            anchors { left: parent.left; leftMargin: (modelData.kind === "item" ? 76 : 0) * root.u
-                                     right: modelData.kind === "review" ? reviewButtons.left : detail.left
+                                     right: detail.left
                                      rightMargin: 16 * root.u; verticalCenter: parent.verticalCenter }
                            text: modelData.kind === "group" ? "" : modelData.text
                            font.pixelSize: 34 * root.u; elide: Text.ElideRight
@@ -501,18 +516,13 @@ Rectangle {
                            color: (modelData.dim || modelData.checked) ? "#707070" : "black" }
                     MouseArea { anchors.fill: parent; enabled: modelData.kind === "item"
                                 onClicked: root.toggle(modelData.uid); onPressAndHold: root.openEdit(modelData) }
-                    // a handwritten line the server could not read with confidence
-                    Row { id: reviewButtons; visible: modelData.kind === "review"; spacing: 12 * root.u
-                          anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                          Button { label: "Add"; size: 26; height: 76 * root.u; onTapped: root.review(modelData.uid, true) }
-                          Button { label: "Drop"; size: 26; height: 76 * root.u; onTapped: root.review(modelData.uid, false) } }
                 }
             }
           }
         }
     }
 
-    // ---------- footer: pages and adding an item ----------
+    // ---------- footer: pages ----------
     Item {
         id: footer
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u }
@@ -529,9 +539,6 @@ Rectangle {
             Button { label: ">"; size: 34; width: 100 * root.u; opacity: root.page < root.pageCount - 1 ? 1 : 0.3
                      onTapped: if (root.page < root.pageCount - 1) root.page += 1 }
         }
-        Button { id: addButton; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                 visible: !!(root.section && root.section.write_in); label: "+ Add item"; strong: true
-                 onTapped: { root.closeKeyboard(); root.typing = true; } }
     }
 
     // ---------- settings: two choices ----------
@@ -555,28 +562,13 @@ Rectangle {
         }
     }
 
-    // ---------- the input panel: adding an item (keys or pen) and editing one ----------
-    component Field: Rectangle {
-        id: fieldBox
-        property string value: ""
-        property string hint: ""
-        property bool active: false
-        signal tapped
-        height: 96 * root.u; radius: 10 * root.u
-        border.width: (active ? 5 : 2) * root.u; border.color: "black"
-        Text { anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
-               text: fieldBox.value ? fieldBox.value + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
-               font.pixelSize: 34 * root.u; elide: Text.ElideLeft
-               color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
-        MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
-    }
+    // ---------- the keyboard: it types into the add box above the list, or into the boxes of the item it edits ----------
     Rectangle {
         id: keyboard
         visible: root.typing
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-        height: 640 * u
+        height: (root.editing ? 640 : 532) * u
         color: "white"
-        readonly property bool pen: root.penMode && !root.editing
         readonly property real inner: width - 40 * u
         readonly property var letters: [["q","w","e","r","t","y","u","i","o","p"],
                                         ["a","s","d","f","g","h","j","k","l","ñ"],
@@ -591,26 +583,20 @@ Rectangle {
             anchors { fill: parent; margins: 20 * u }
             spacing: 12 * u
 
-            // top row: the text box(es), or the switch between keys and pen
+            // editing: the item's name, and its quantity in the pantry
             Row {
+                visible: !!root.editing
                 spacing: 8 * u
-                Field { visible: !keyboard.pen; value: root.typed; active: root.field === "name"
+                Field { value: root.typed; active: root.field === "name"
                         hint: "Name"; onTapped: root.field = "name"
-                        width: keyboard.inner - (qtyField.visible ? qtyField.width + 8 * u : 0)
-                                              - (modeButton.visible ? modeButton.width + 8 * u : 0) }
+                        width: keyboard.inner - (qtyField.visible ? qtyField.width + 8 * u : 0) }
                 Field { id: qtyField; visible: !!root.editing && root.currentKey === "pantry"; width: 260 * u
                         value: root.typedQty; active: root.field === "qty"; hint: "Quantity"; onTapped: root.field = "qty" }
-                Text { visible: keyboard.pen; width: keyboard.inner - modeButton.width - 8 * u; height: 96 * u
-                       verticalAlignment: Text.AlignVCenter; text: "Write one item on the line"
-                       font.pixelSize: 30 * u; color: "black" }
-                Button { id: modeButton; visible: !root.editing; height: 96 * root.u; size: 26; width: 170 * root.u
-                         label: root.penMode ? "Keys" : "Pen"
-                         onTapped: { root.penMode = !root.penMode; if (root.store) root.store.setValue("penMode", root.penMode); } }
             }
 
             // keys
             Repeater {
-                model: keyboard.pen ? [] : keyboard.layout
+                model: keyboard.layout
                 Row {
                     spacing: 8 * root.u
                     property var keys: modelData
@@ -623,7 +609,6 @@ Rectangle {
                 }
             }
             Row {
-                visible: !keyboard.pen
                 spacing: 8 * root.u
                 Button { label: "Shift"; size: 26; strong: root.shift; width: 150 * root.u; onTapped: root.shift = !root.shift }
                 Button { label: root.symbols ? "abc" : "123"; size: 26; width: 120 * root.u; onTapped: root.symbols = !root.symbols }
@@ -631,59 +616,17 @@ Rectangle {
                 Button { label: "Backspace"; size: 24; width: 170 * root.u; onTapped: root.backspace() }
             }
 
-            // pen: a box to write in; the strokes go to the server, which has them read
-            Rectangle {
-                id: pad
-                visible: keyboard.pen
-                width: keyboard.inner; height: 388 * u
-                border.width: 2 * u; border.color: "black"; radius: 10 * u
-                property var strokes: []
-                property var fresh: []               // segments not painted yet
-                property bool wipe: false
-                function clear() { strokes = []; fresh = []; wipe = true; ink.requestPaint(); }
-                onVisibleChanged: if (visible) clear()
-                Rectangle { x: 24 * u; width: parent.width - 48 * u; y: parent.height * 0.68; height: 2 * u; color: "#b0b0b0" }
-                Canvas {
-                    id: ink
-                    anchors.fill: parent
-                    onPaint: {
-                        var ctx = getContext("2d");
-                        if (pad.wipe) { ctx.clearRect(0, 0, width, height); pad.wipe = false; }
-                        ctx.lineWidth = 4 * root.u; ctx.lineCap = "round"; ctx.strokeStyle = "black";
-                        for (var i = 0; i < pad.fresh.length; i++) {
-                            var seg = pad.fresh[i];
-                            ctx.beginPath(); ctx.moveTo(seg[0], seg[1]); ctx.lineTo(seg[2], seg[3]); ctx.stroke();
-                        }
-                        pad.fresh = [];
-                    }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    property var last: null
-                    onPressed: (mouse) => { pad.strokes.push([[mouse.x, mouse.y]]); last = [mouse.x, mouse.y]; }
-                    onPositionChanged: (mouse) => {
-                        if (!last) return;
-                        pad.strokes[pad.strokes.length - 1].push([mouse.x, mouse.y]);
-                        pad.fresh.push([last[0], last[1], mouse.x, mouse.y]);
-                        last = [mouse.x, mouse.y];
-                        ink.requestPaint();
-                    }
-                    onReleased: last = null
-                }
-            }
-
             // bottom row
             Row {
                 spacing: 8 * root.u
-                Button { label: "Cancel"; size: 28; width: (root.editing || keyboard.pen ? 220 : 300) * root.u
+                Button { label: root.editing ? "Cancel" : "Done"; size: 28; width: (root.editing ? 220 : 300) * root.u
                          onTapped: root.closeKeyboard() }
-                Button { visible: keyboard.pen; label: "Clear"; size: 28; width: 220 * root.u; onTapped: pad.clear() }
                 Button { visible: !!root.editing; size: 28; width: 330 * root.u; strong: root.confirmDelete
                          label: root.confirmDelete ? "Tap again to delete" : "Delete item"; onTapped: root.deleteEdited() }
                 Button { size: 28; strong: !root.confirmDelete
-                         width: keyboard.inner - (root.editing ? 566 : (keyboard.pen ? 456 : 308)) * root.u
+                         width: keyboard.inner - (root.editing ? 566 : 308) * root.u
                          label: root.editing ? "Save" : "Add to " + (root.section ? root.section.title : "list")
-                         onTapped: root.editing ? root.saveEdit() : (keyboard.pen ? root.sendWriting(pad.strokes) : root.addTyped()) }
+                         onTapped: root.editing ? root.saveEdit() : root.addTyped() }
             }
         }
     }
