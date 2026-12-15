@@ -83,12 +83,17 @@ jobs:
         run: RCC=/usr/lib/qt6/libexec/rcc sh remarkable/rmpaprika/build.sh
 
       - name: Pack the app's folder
-        run: cd remarkable/rmpaprika/output && zip -r "$GITHUB_WORKSPACE/rmpaprika-$VERSION-remarkable.zip" rmpaprika
+        run: |
+          cd remarkable/rmpaprika/output
+          zip -r "$GITHUB_WORKSPACE/rmpaprika-$VERSION-remarkable.zip" rmpaprika
+          cd sidebar && zip -r "$GITHUB_WORKSPACE/rmpaprika-$VERSION-sidebar.zip" rmpaprika rmpaprika-sidebar-3.29.qmd
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
         with:
           name: remarkable
-          path: rmpaprika-*-remarkable.zip
+          path: |
+            rmpaprika-*-remarkable.zip
+            rmpaprika-*-sidebar.zip
           if-no-files-found: error
 
   release:

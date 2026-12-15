@@ -16,6 +16,11 @@ The script runs [`rcc`](https://doc.qt.io/qt-6/rcc.html) with `--binary --no-com
 and Ubuntu it is `/usr/lib/qt6/libexec/rcc` from `qt6-base-dev-tools`. Without compression the file loads on a
 reMarkable whose Qt lacks the newer compression.
 
+The same script writes `remarkable/rmpaprika/output/sidebar/`: the QML and its icons as plain files in `rmpaprika/`, the
+brand mark as the sidebar icon, and [`rmpaprika-sidebar-3.29.qmd`](../remarkable/rmpaprika-sidebar-3.29.qmd), the
+qt-resource-rebuilder patch that adds the sidebar entry. The patch loads the app with a `Loader` only while it is
+open and calls the app's `unloading()` before it lets it go, the same contract AppLoad uses.
+
 `remarkable/gate-test/` is a small test app with four checks: can an AppLoad app on your reMarkable reach the server?
 
 ## The API

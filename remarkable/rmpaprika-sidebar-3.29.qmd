@@ -1,0 +1,82 @@
+; rMPaprika in the reMarkable's sidebar: an entry "Paprika" under the integrations that opens the
+; Paprika pantry and grocery lists over the file list, without AppLoad. Closing the app (its X)
+; shows the file list again, where it was.
+;
+; For reMarkable software 3.29.1.0 only. Needs xovi with qt-resource-rebuilder.
+; Install: copy this file to /home/root/xovi/exthome/qt-resource-rebuilder/, the folder
+; rmpaprika to /home/root/.local/share/, and restart xovi (/home/root/xovi/start).
+; Remove:  delete this file and restart xovi.
+;
+; The app is the one of the AppLoad build (remarkable/rmpaprika/ui/rmpaprika.qml), read from
+; /home/root/.local/share/rmpaprika/rmpaprika.qml. Its server address and token come from
+; /home/root/.config/rmpaprika/config.qml, as in the AppLoad build.
+;
+; The app is loaded only while it is open: nothing of it (no timer, no request) runs while the
+; file list shows, and closing it unloads it after it has stopped its timers and requests.
+;
+; Hook points are AppLoad's own on 3.29.1 (the Navigator's search Loader, the sidebar's
+; integrations foldout), so the entry sits next to AppLoad's when both are installed.
+; SPDX-License-Identifier: AGPL-3.0-only
+
+AFFECT /qml/device/view/navigator/Navigator.qml
+    TRAVERSE FocusScope
+        LOCATE BEFORE Loader#searchLoader
+        INSERT {
+            property alias rmPaprikaView: _rmPaprikaView
+        }
+        LOCATE AFTER Loader#searchLoader
+        INSERT {
+            Loader {
+                id: _rmPaprikaView
+                anchors.fill: parent
+                visible: active
+                active: false
+
+                function open() {
+                    if (!active) source = "file:///home/root/.local/share/rmpaprika/rmpaprika.qml";
+                    active = true;
+                }
+                // the app stops its timers and requests before it goes
+                function shut() {
+                    if (!active) return;
+                    try { if (item && item.unloading) item.unloading(); } catch (e) {}
+                    active = false;
+                }
+                onStatusChanged: {
+                    if (status === Loader.Error) {
+                        console.log("rMPaprika: the app could not be loaded from /home/root/.local/share/rmpaprika");
+                        active = false;
+                    }
+                }
+                Component.onDestruction: shut()
+            }
+            Connections {
+                target: _rmPaprikaView.item
+                function onClose() {
+                    _rmPaprikaView.shut();
+                }
+            }
+        }
+    END TRAVERSE
+END AFFECT
+
+AFFECT /qml/device/view/navigator/Sidebar.qml
+    TRAVERSE FocusScope > ColumnLayout#filterColumn
+        LOCATE AFTER ArkControls.SidebarFoldout#integrationsFoldout
+        INSERT {
+            ArkControls.SidebarItem {
+                id: openRmPaprika
+                objectName: "openRmPaprika"
+                text: "Paprika"
+                iconSource: "file:///home/root/.local/share/rmpaprika/icon.svg"
+                enabled: true
+                onClicked: {
+                    root.toggle();
+                    navigator.rmPaprikaView.open();
+                }
+                Layout.preferredHeight: Common.Values.navigatorSidebarItemHeight
+                Layout.preferredWidth: parent.width
+            }
+        }
+    END TRAVERSE
+END AFFECT

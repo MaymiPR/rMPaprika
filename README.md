@@ -75,7 +75,9 @@ Each release lists SHA-256 checksums in `SHA256SUMS.txt`, and its files carry Gi
 
 ## Usage
 
-- **Open the app** from AppLoad's list on the reMarkable. The pantry and each grocery list are a tab.
+- **Open the app** from AppLoad's list on the reMarkable, or on reMarkable software 3.29.1 from the entry
+  **Paprika** in the reMarkable's sidebar ([docs/INSTALL.md](docs/INSTALL.md)). The pantry and each grocery list are a
+  tab.
 - **Tick** an item with a tap. A ticked grocery is bought; a ticked pantry item is out of stock.
 - **Move** with the row at the top of a list: out-of-stock items to the groceries, bought items to the pantry. **Remove**
   beside it deletes the ticked items instead.

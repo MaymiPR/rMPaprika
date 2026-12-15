@@ -19,6 +19,9 @@ The first public release: the app on the reMarkable. Its server is the Paprika i
 - **Adding items:** a box above the pantry and above every grocery list takes one typed item after another.
 - **Live updates:** a change made in a Paprika app shows on the reMarkable by itself.
 - **The app's version:** the settings screen names it.
+- **Sidebar entry:** on reMarkable software 3.29.1 the app can open from an entry **Paprika** in the reMarkable's
+  sidebar, without AppLoad (`rmpaprika-<version>-sidebar.zip`, [docs/INSTALL.md](docs/INSTALL.md)). The AppLoad
+  build stays.
 - **The app's icon** stands left of its name at the top of the lists.
 
 ### Improved
