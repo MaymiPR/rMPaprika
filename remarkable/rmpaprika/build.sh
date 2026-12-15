@@ -9,3 +9,12 @@ mkdir -p output/rmpaprika
 cp icon.png manifest.json output/rmpaprika/
 "$RCC" --binary --no-compress -o output/rmpaprika/resources.rcc application.qrc
 echo "built output/rmpaprika"
+
+# The sidebar build: the same QML as plain files and the patch that adds the sidebar entry (the patch holds the
+# entry's icon itself).
+mkdir -p output/sidebar/rmpaprika/icons
+cp ui/rmpaprika.qml output/sidebar/rmpaprika/
+cp ui/icons/*.png output/sidebar/rmpaprika/icons/
+cp icon.png output/sidebar/rmpaprika/icons/logo.png
+cp ../rmpaprika-sidebar-3.29.qmd output/sidebar/
+echo "built output/sidebar"

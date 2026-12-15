@@ -66,6 +66,33 @@ Open **rMPaprika** from AppLoad's list. If it was open, close it and open it aga
 **Check:** the pantry and your grocery lists appear. Tick an item; a moment later it is ticked in Paprika on your
 phone. On the Paprika page, the guide is marked done.
 
+## The sidebar entry, instead of AppLoad
+
+On reMarkable software 3.29.1 the app can open from an entry **Paprika** in the reMarkable's own sidebar, below the
+integrations, with no AppLoad. It needs xovi with qt-resource-rebuilder, and the settings file of Step 3. The
+release's `rmpaprika-<version>-sidebar.zip` holds a folder `rmpaprika` and the patch `rmpaprika-sidebar-3.29.qmd`.
+Unzip it and, in that folder, run:
+
+```sh
+ssh root@10.11.99.1 "mkdir -p /home/root/.local/share /home/root/xovi/exthome/qt-resource-rebuilder"
+scp -r rmpaprika root@10.11.99.1:/home/root/.local/share/
+scp rmpaprika-sidebar-3.29.qmd root@10.11.99.1:/home/root/xovi/exthome/qt-resource-rebuilder/
+ssh root@10.11.99.1 /home/root/xovi/start
+```
+
+The last command restarts the reMarkable's interface with the patch.
+
+**Check:** the sidebar (the menu button at the top left) shows **Paprika**; it opens the lists over the file list, and
+the app's X brings the file list back as it was.
+
+To remove the entry, if the interface misbehaves:
+
+```sh
+ssh root@10.11.99.1 "rm /home/root/xovi/exthome/qt-resource-rebuilder/rmpaprika-sidebar-3.29.qmd && /home/root/xovi/start"
+```
+
+The patch is for 3.29.1 only; after a software update, remove it until a patch for the new version exists.
+
 ## Updating
 
 | Part | How |

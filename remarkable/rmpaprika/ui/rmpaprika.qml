@@ -1,4 +1,5 @@
-// rMPaprika: the Paprika pantry and grocery lists on the reMarkable, as an AppLoad app.
+// rMPaprika: the Paprika pantry and grocery lists on the reMarkable, as an AppLoad app or from the sidebar entry of
+// rmpaprika-sidebar-3.29.qmd.
 //
 // The app holds no data and no rules. It draws what the server sends (rmfakecloud-rs, its Paprika integration:
 // GitHub MaymiPR/rmfakecloud-rs)
@@ -19,10 +20,18 @@ Rectangle {
     color: "white"
 
     signal close
+    // Called before the app is unloaded (by AppLoad, or by the sidebar entry when the app closes) and when it is
+    // destroyed: no timer fires and no request answers into an app that is gone.
     function unloading() {
+        if (!alive) return;
         alive = false;
-        if (pollXhr) pollXhr.abort();
+        again.stop(); retry.stop(); forget.stop();
+        var open = requests;
+        requests = [];
+        for (var i = 0; i < open.length; i++) { try { open[i].abort(); } catch (e) {} }
+        pollXhr = null;
     }
+    Component.onDestruction: unloading()
 
     // ---------- settings and state ----------
     readonly property string configPath: "file:///home/root/.config/rmpaprika/config.qml"
@@ -31,6 +40,7 @@ Rectangle {
     property var config: null
     property bool alive: true
     property var pollXhr: null
+    property var requests: []                        // every request on its way, so that unloading can stop them
 
     property var sections: []                        // as sent by the server
     property string version: ""
@@ -122,22 +132,28 @@ Rectangle {
     }
 
     function call(method, path, body, seconds, done) {
+        if (!alive) return null;
         var xhr = new XMLHttpRequest();
         var finished = false;
         var guard = Qt.createQmlObject("import QtQuick 2.5; Timer { repeat: false }", root);
         guard.interval = seconds * 1000;
-        guard.triggered.connect(function () {
-            if (finished) return;
-            finished = true;
-            xhr.abort();
-            guard.destroy();
-            done(0, null);
-        });
-        xhr.onreadystatechange = function () {
-            if (xhr.readyState !== XMLHttpRequest.DONE || finished) return;
+        function settle() {
             finished = true;
             guard.stop();
             guard.destroy();
+            var at = requests.indexOf(xhr);
+            if (at >= 0) { var rest = requests.slice(); rest.splice(at, 1); requests = rest; }
+        }
+        guard.triggered.connect(function () {
+            if (finished) return;
+            settle();
+            xhr.abort();
+            if (alive) done(0, null);
+        });
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== XMLHttpRequest.DONE || finished) return;
+            settle();
+            if (!alive) return;
             var data = null;
             try { data = JSON.parse(xhr.responseText); } catch (e) {}
             done(xhr.status, data);
@@ -147,6 +163,7 @@ Rectangle {
         if (body) xhr.setRequestHeader("Content-Type", "application/json");
         xhr.send(body ? JSON.stringify(body) : undefined);
         guard.start();
+        requests = requests.concat([xhr]);
         return xhr;
     }
 

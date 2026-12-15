@@ -1,0 +1,135 @@
+; rMPaprika in the reMarkable's sidebar: an entry "Paprika" under the integrations that opens the
+; Paprika pantry and grocery lists over the file list, without AppLoad. Closing the app (its X)
+; shows the file list again, where it was.
+;
+; For reMarkable software 3.29.1.0 only. Needs xovi with qt-resource-rebuilder.
+; Install: copy this file to /home/root/xovi/exthome/qt-resource-rebuilder/, the folder
+; rmpaprika to /home/root/.local/share/, and restart xovi (/home/root/xovi/start).
+; Remove:  delete this file and restart xovi.
+;
+; The app is the one of the AppLoad build (remarkable/rmpaprika/ui/rmpaprika.qml), read from
+; /home/root/.local/share/rmpaprika/rmpaprika.qml. Its server address and token come from
+; /home/root/.config/rmpaprika/config.qml, as in the AppLoad build.
+;
+; The app is loaded only while it is open: nothing of it (no timer, no request) runs while the
+; file list shows, and closing it unloads it after it has stopped its timers and requests.
+;
+; Hook points are AppLoad's own on 3.29.1 (the Navigator's search Loader, the sidebar's
+; integrations foldout), so the entry sits next to AppLoad's when both are installed. The journal says
+; whether the entry's icon was drawn ("rMPaprika: sidebar icon drawn: true").
+; SPDX-License-Identifier: AGPL-3.0-only
+
+AFFECT /qml/device/view/navigator/Navigator.qml
+    TRAVERSE FocusScope
+        LOCATE BEFORE Loader#searchLoader
+        INSERT {
+            property alias rmPaprikaView: _rmPaprikaView
+        }
+        LOCATE AFTER Loader#searchLoader
+        INSERT {
+            Loader {
+                id: _rmPaprikaView
+                anchors.fill: parent
+                visible: active
+                active: false
+
+                function open() {
+                    if (!active) source = "file:///home/root/.local/share/rmpaprika/rmpaprika.qml";
+                    active = true;
+                }
+                // the app stops its timers and requests before it goes
+                function shut() {
+                    if (!active) return;
+                    try { if (item && item.unloading) item.unloading(); } catch (e) {}
+                    active = false;
+                }
+                onStatusChanged: {
+                    if (status === Loader.Error) {
+                        console.log("rMPaprika: the app could not be loaded from /home/root/.local/share/rmpaprika");
+                        active = false;
+                    }
+                }
+                Component.onDestruction: shut()
+            }
+            Connections {
+                target: _rmPaprikaView.item
+                function onClose() {
+                    _rmPaprikaView.shut();
+                }
+            }
+        }
+    END TRAVERSE
+END AFFECT
+
+AFFECT /qml/device/view/navigator/Sidebar.qml
+    TRAVERSE FocusScope > ColumnLayout#filterColumn
+        LOCATE AFTER ArkControls.SidebarFoldout#integrationsFoldout
+        INSERT {
+            ArkControls.SidebarItem {
+                id: openRmPaprika
+                objectName: "openRmPaprika"
+                text: "Paprika"
+                // The sidebar draws only its own icons (through its image provider), so the entry starts with one of
+                // them and then gets the rMPaprika logo (docs/branding/rmpaprika-mark.svg, its viewBox cropped to the
+                // drawing with no margin, held here) put into the picture inside its icon, the way rMObsidian sets its
+                // menu icons. The logo is tall and light, so its picture is 64 high (the row is 120) and centred on the
+                // 48 box the stock icons use; the box itself, and so the text beside it, stays where it is.
+                iconSource: "qrc:/ark/icons/formatting_checkbox"
+                readonly property string markIcon: "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjE2LjUgNC41IDYzIDg3IiB3aWR0aD0iNjMiIGhlaWdodD0iODciIGZpbGw9Im5vbmUiIHJvbGU9ImltZyIgYXJpYS1sYWJlbD0ick1QYXByaWthIj48dGl0bGU+ck1QYXByaWthPC90aXRsZT48cmVjdCB4PSIxOSIgeT0iNyIgd2lkdGg9IjU4IiBoZWlnaHQ9IjgyIiByeD0iMTEiIHN0cm9rZT0iIzE2MTYxQSIgc3Ryb2tlLXdpZHRoPSI1Ii8+PHBhdGggZD0iTTQwIDQxIEMzNCA0NSAzMyA1NSAzOCA2MyBDNDMgNzAuNSA1MiA3NCA2Mi41IDczIEM1NyA2OCA1NC41IDYyIDU0LjUgNTQgQzU0LjUgNDYuNSA1Mi41IDQxIDQ3LjUgMzkuNSBDNDQuNSAzOC42IDQyIDM5LjUgNDAgNDEgWiIgZmlsbD0iIzE2MTYxQSIgc3Ryb2tlPSIjMTYxNjFBIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNNDQuNSAzOC41IEM0NCAzMy41IDQ2IDI5LjUgNTEgMjcuNSIgc3Ryb2tlPSIjMTYxNjFBIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik00MC41IDUwIEM0MCA1NSA0MiA2MCA0NS41IDYzLjUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg=="
+                function drawMark() {
+                    var found = false, size = "";
+                    var walk = function (item, depth) {
+                        if (!item || found || depth > 6) return;
+                        if (String(item).indexOf("QQuickImage") === 0 && String(item.source).indexOf("image:" + "/" + "/arkimageprovider/") === 0) {
+                            // 64 high, as wide as the logo's proportions (63 by 87) give, centred on the icon's box
+                            var h = 64, w = Math.round(h * 63 / 87);
+                            var box = item.parent;
+                            var bw = (box && box.width) || 48, bh = (box && box.height) || 48;
+                            item.fillMode = Image.PreserveAspectFit;
+                            item.sourceSize = Qt.size(w, h);
+                            item.width = w;
+                            item.height = h;
+                            item.x = Math.round((bw - w) / 2);
+                            item.y = Math.round((bh - h) / 2);
+                            item.source = markIcon;
+                            size = w + "x" + h;
+                            found = true;
+                            return;
+                        }
+                        var kids = item.children || [];
+                        for (var i = 0; i < kids.length; i++) walk(kids[i], depth + 1);
+                    };
+                    try {
+                        walk(openRmPaprika, 0);
+                        console.log("rMPaprika: sidebar icon drawn: " + found + (size ? " at " + size : ""));
+                    } catch (e) {
+                        console.log("rMPaprika: sidebar icon not drawn: " + e);
+                    }
+                }
+                // a change of state (selected, pressed) draws the icon again with the sidebar's picture: put the mark back
+                onStateChanged: {
+                    if (rmPaprikaMark.status === Image.Ready) Qt.callLater(drawMark);
+                }
+                enabled: true
+                onClicked: {
+                    root.toggle();
+                    navigator.rmPaprikaView.open();
+                }
+                Layout.preferredHeight: Common.Values.navigatorSidebarItemHeight
+                Layout.preferredWidth: parent.width
+            }
+            // the mark, loaded once out of sight: the entry takes it only when it loaded
+            Image {
+                id: rmPaprikaMark
+                visible: false
+                width: 0
+                height: 0
+                source: openRmPaprika.markIcon
+                onStatusChanged: {
+                    if (status === Image.Ready) Qt.callLater(openRmPaprika.drawMark);
+                    else if (status === Image.Error) console.log("rMPaprika: sidebar icon not drawn: the mark did not load");
+                }
+            }
+        }
+    END TRAVERSE
+END AFFECT
