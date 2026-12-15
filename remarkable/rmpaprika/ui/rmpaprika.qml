@@ -40,6 +40,10 @@ Rectangle {
     property var config: null
     property bool alive: true
     property var pollXhr: null
+    // The pictures of the buttons and the logo: files beside this one, or, in the sidebar build, held here as data
+    // addresses so that the app is one text file (build.sh fills the next line; keep it on one line).
+    property var inlineIcons: ({})
+    function iconUrl(name) { return inlineIcons[name] || ("icons/" + name + ".png"); }
     property var requests: []                        // every request on its way, so that unloading can stop them
 
     property var sections: []                        // as sent by the server
@@ -369,7 +373,7 @@ Rectangle {
         signal tapped
         width: 84 * root.u; height: 84 * root.u
         Image { anchors.centerIn: parent; width: 52 * root.u; height: 52 * root.u
-                source: "icons/" + iconButton.icon + ".png"; smooth: true; mipmap: true }
+                source: root.iconUrl(iconButton.icon); smooth: true; mipmap: true }
         MouseArea { anchors.fill: parent; onClicked: iconButton.tapped() }
     }
     component Choice: Column {                       // a question with two answers, one of them black
@@ -414,7 +418,7 @@ Rectangle {
         height: 96 * u
         // the app's own icon, the one AppLoad shows, left of the name
         Image { id: logo; anchors.verticalCenter: parent.verticalCenter; width: 72 * u; height: 72 * u
-                source: "icons/logo.png"; smooth: true; mipmap: true }
+                source: root.iconUrl("logo"); smooth: true; mipmap: true }
         Text { id: title; anchors { left: logo.right; leftMargin: 16 * u; verticalCenter: parent.verticalCenter }
                text: "rMPaprika"
                font.pixelSize: 46 * u; font.bold: true; color: "black" }
