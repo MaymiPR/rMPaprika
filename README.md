@@ -90,6 +90,11 @@ Each release lists SHA-256 checksums in `SHA256SUMS.txt`, and its files carry Gi
 - **Recipes** is the first tab. The menu button opens the views, the categories and the sort; the box beside the
   view's name searches. Tap a recipe to open it, then **Ingredients** or **Directions**. A tap crosses an ingredient
   off or highlights a step, and the reMarkable keeps it for the next time.
+- **Favorite**, **Pin** and **Edit** under a recipe's name:
+  - Edit changes the rating, the times, the notes and the categories;
+  - holding an ingredient line or a step changes or removes it;
+  - each change is saved to Paprika at once;
+  - pinned recipes have their own view in the side menu.
 - **Add to groceries** beside it: the recipe's lines by aisle, with what the pantry has in stock or the list has
   already unticked, onto the list you choose. The lines go on as scaled and converted.
 - **Scale & Convert** above the ingredients: ¼ to 4 times, or a typed scale such as 1.5 or 50%, and the units as

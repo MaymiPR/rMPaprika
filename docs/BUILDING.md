@@ -45,6 +45,7 @@ the token its Paprika page made for the app.
 | `POST /api/refresh` `{}` | Ask Paprika now |
 | `GET /api/recipes?view=V&sort=S&q=Q&cookbook=C` | The recipes of a view (`all`, `recent`, `top`, `favorites`, `uncategorized`, `category:<uid>`), searched and sorted (`name`, `rating`, `recent`, `total`), with the categories and cookbooks |
 | `GET /api/recipe/<uid>/groceries?list=L&scale=S&units=U` | The lines for the grocery list, with their aisles and whether the pantry or the list `L` has them; the grocery lists |
+| `POST /api/recipe/edit` | `{uid, field, value, i?, scale?, units?}`: one small edit, saved to Paprika; answers with the recipe |
 | `POST /api/recipe/groceries` | `{uid, list, items, scale, units}`: the chosen lines onto a list |
 | `GET /api/recipe/<uid>?scale=S&units=U` | One recipe without markup: its ingredients (scaled by `S`, in `us` or `metric` units when asked) and steps as rows, and what is crossed off and highlighted |
 | `GET /api/photo/<uid>?size=s` | A recipe's photo as a greyscale PNG data address: `s` for the library, `l` for the recipe |

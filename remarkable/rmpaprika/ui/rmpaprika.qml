@@ -69,6 +69,9 @@ Rectangle {
     property bool busy: false                        // one of them is on its way
     property bool offline: false
     property var editing: null                       // { uid } while the keyboard edits an existing item
+    property var recEdit: null                       // { field, i, label } while the keyboard edits a recipe's text
+    property bool editOpen: false                    // the recipe's Edit sheet
+    property bool editBusy: false                    // an edit is on its way to Paprika
     property string field: "name"                    // which box the keys type into: "name" or "qty"
     property string typedQty: ""
     property bool confirmDelete: false
@@ -369,7 +372,7 @@ Rectangle {
     }
     function closeKeyboard() {
         typing = false; typed = ""; typedQty = ""; field = "name"; editing = null
-        shift = false; symbols = false; confirmDelete = false; searching = false; scaleTyping = false
+        shift = false; symbols = false; confirmDelete = false; searching = false; scaleTyping = false; recEdit = null
     }
     function press(ch) {
         if (field === "qty") typedQty += ch; else typed += ch;
@@ -434,7 +437,7 @@ Rectangle {
         if (shooter) shotSoon.restart();
     }
     readonly property string screenKey: [currentKey, page, recipe ? recipe.uid : "", recipeTab, recipePage, libView, libPage,
-                                      menuOpen, choosing, typing, !!problem, cookStep, timersOpen, !!offer, !!alerting, scaleOpen, scaleNow.scale, scaleNow.units, !!groc, groc ? groc.page + "/" + groc.list : ""].join("|")
+                                      menuOpen, choosing, typing, !!problem, cookStep, timersOpen, !!offer, !!alerting, scaleOpen, scaleNow.scale, scaleNow.units, editOpen, recEdit ? recEdit.field : "", !!groc, groc ? groc.page + "/" + groc.list : ""].join("|")
     onScreenKeyChanged: if (shooter) shotSoon.restart()
     Timer { id: shotSoon; interval: 400; repeat: false; onTriggered: root.shoot() }
     function shoot() {
@@ -580,6 +583,57 @@ Rectangle {
         groc = null;
     }
 
+    // ---------- small edits: saved to Paprika at once by the server, which answers with the recipe
+    function recipeEdit(field, value, i) {
+        if (!recipe || editBusy) return;
+        var uid = recipe.uid, sc = scaleOf[uid] || {};
+        var body = { uid: uid, field: field, value: value, scale: sc.scale || "1", units: sc.units || "" };
+        if (i !== undefined) body.i = i;
+        editBusy = true;
+        call("POST", "/api/recipe/edit", body, 40, function (status, data) {
+            editBusy = false;
+            if (status === 200 && data && data.recipe) {
+                problem = "";
+                if (recipe && recipe.uid === uid) recipe = data.recipe;
+                if (library) loadLibrary();
+            } else problem = explain(status, data);
+        });
+    }
+    readonly property bool asWritten: !recipe || ((!scaleOf[recipe.uid] || (scaleOf[recipe.uid].scale || "1") === "1") && !(scaleOf[recipe.uid] && scaleOf[recipe.uid].units))
+    function openLineEdit(kind, i) {                 // long press on an ingredient or a step
+        if (!recipe || cooking) return;
+        if (!asWritten) { problem = "Set the scale to 1 and the units to As written to edit a line."; return; }
+        closeKeyboard();
+        var t;
+        if (kind === "ingredient") { var g = recipe.ingredients[i]; t = (g.qty ? g.qty + " " : "") + g.text; }
+        else t = recipe.steps[i].text;
+        recEdit = { field: kind, i: i, label: kind === "ingredient" ? "Ingredient line" : "Step" };
+        typed = t; typing = true;
+    }
+    function openTextEdit(field, label, now) {       // notes and times, from the Edit sheet
+        closeKeyboard();
+        recEdit = { field: field, label: label };
+        typed = now || ""; typing = true;
+    }
+    function saveRecEdit() {
+        var e = recEdit, t = typed.trim();
+        if (!e) return;
+        if ((e.field === "ingredient" || e.field === "step") && !t) return;   // removing takes its own button
+        closeKeyboard();
+        recipeEdit(e.field, t, e.i);
+    }
+    function removeLine() {                          // two taps, like Delete item
+        if (!confirmDelete) { confirmDelete = true; forget.restart(); return; }
+        var e = recEdit;
+        closeKeyboard();
+        recipeEdit(e.field, "", e.i);
+    }
+    function toggleCategory(uid) {
+        var now = (recipe.categoryUids || []).slice(), at = now.indexOf(uid);
+        if (at >= 0) now.splice(at, 1); else now.push(uid);
+        recipeEdit("categories", now);
+    }
+
     function openScaleTyping() { closeKeyboard(); scaleTyping = true; symbols = true; typed = ""; typing = true; }
     function applyTypedScale() {
         var t = typed.trim();
@@ -651,7 +705,7 @@ Rectangle {
     }
     onRecipeTabChanged: { recipePage = 0; if (recipeTab !== "ingredients") scaleOpen = false; }
     onRecipeChanged: {
-        if (!recipe) scaleOpen = false;
+        if (!recipe) { scaleOpen = false; editOpen = false; if (recEdit) closeKeyboard(); }
         if (!recipe || (groc && recipe.uid !== groc.uid)) { groc = null; grocNote = ""; }
         if (!recipe || (cookStep >= 0 && !(recipe.steps[cookStep] && !recipe.steps[cookStep].heading))) cookStep = -1;
     }
@@ -1170,7 +1224,7 @@ Rectangle {
                     width: menuFlick.width
                     Repeater {
                         model: [["all", "All Recipes"], ["recent", "Most Recent"], ["top", "Top Rated"],
-                                ["favorites", "Favorites"], ["uncategorized", "Uncategorized"]]
+                                ["favorites", "Favorites"], ["pinned", "Pinned"], ["uncategorized", "Uncategorized"]]
                         MenuRow { label: modelData[1]; chosen: root.libView === modelData[0]; onTapped: root.chooseView(modelData[0]) }
                     }
                     MenuLabel { visible: !!root.library && root.library.categories.length > 0; text: "CATEGORIES" }
@@ -1226,6 +1280,16 @@ Rectangle {
                 Text { width: parent.width; text: recipeView.r.name || ""; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                        font.pixelSize: 40 * u; font.bold: true; color: "black" }
                 Text { visible: !!recipeView.r.rating; text: root.stars(recipeView.r.rating || 0); font.pixelSize: 32 * u; color: "black" }
+                Row {
+                    spacing: 12 * root.u
+                    Button { label: recipeView.r.favorite ? "\u2665 Favorite" : "\u2661 Favorite"; size: 26; strong: !!recipeView.r.favorite
+                             onTapped: root.recipeEdit("favorite", !recipeView.r.favorite) }
+                    Button { label: recipeView.r.pinned ? "Pinned" : "Pin"; size: 26; strong: !!recipeView.r.pinned
+                             onTapped: root.recipeEdit("pinned", !recipeView.r.pinned) }
+                    Button { label: "Edit"; size: 26; onTapped: { root.closeKeyboard(); root.scaleOpen = false; root.groc = null; root.editOpen = true; } }
+                    Text { visible: root.editBusy; anchors.verticalCenter: parent.verticalCenter; text: "Saving to Paprika..."
+                           font.pixelSize: 24 * root.u; font.italic: true; color: "black" }
+                }
                 Text { visible: !!recipeView.r.source; width: parent.width; elide: Text.ElideRight
                        text: recipeView.r.source || ""; font.pixelSize: 26 * u; color: "#606060" }
                 Text { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 26 * u; color: "#606060"
@@ -1300,6 +1364,7 @@ Rectangle {
                                 else if (root.cooking && modelData.kind === "step") root.cookStep = modelData.i;
                                 else root.mark(modelData.kind, modelData.i);
                             }
+                            onPressAndHold: if (modelData.kind !== "toggle") root.openLineEdit(modelData.kind, modelData.i)
                         }
                         Button { visible: modelData.kind === "start"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                                  label: "Start cooking"; size: 30; onTapped: root.startCooking() }
@@ -1367,6 +1432,70 @@ Rectangle {
                    text: root.recipeTab === "ingredients" ? "Tap an ingredient to cross it off" : "Tap a step to highlight it"
                    font.pixelSize: 24 * u; color: "#909090" }
         }
+    }
+
+    // ---------- Edit: rating, times, notes and categories; each change is saved at once ----------
+    Rectangle {
+        id: editSheet
+        visible: root.editOpen && !!root.recipe
+        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        color: "white"
+        MouseArea { anchors.fill: parent }
+        readonly property var r: root.recipe || ({})
+        Flickable {
+            anchors { top: parent.top; left: parent.left; right: parent.right; bottom: editDone.top; margins: 28 * root.u; topMargin: 32 * root.u }
+            contentHeight: editColumn.height; clip: true
+            Column {
+                id: editColumn
+                width: parent.width
+                spacing: 20 * root.u
+                Text { text: "Edit " + (editSheet.r.name || ""); width: parent.width; elide: Text.ElideRight
+                       font.pixelSize: 40 * root.u; font.bold: true; color: "black" }
+                Text { text: "Each change is saved to Paprika at once." + (root.editBusy ? "  Saving..." : "")
+                       font.pixelSize: 24 * root.u; color: "#606060" }
+                Text { text: "RATING"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
+                Row {
+                    spacing: 10 * root.u
+                    Repeater {
+                        model: 6
+                        Button { label: index === 0 ? "None" : root.stars(index).slice(0, index); size: 28
+                                 strong: (editSheet.r.rating || 0) === index
+                                 onTapped: root.recipeEdit("rating", index) }
+                    }
+                }
+                Text { text: "TIMES"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
+                Row {
+                    spacing: 10 * root.u
+                    Repeater {
+                        model: [["prep", "Prep"], ["cook", "Cook"], ["total", "Total"]]
+                        Field { width: (editColumn.width - 20 * root.u) / 3; hint: modelData[1]
+                                value: root.recEdit && root.recEdit.field === modelData[0] ? root.typed : (editSheet.r[modelData[0]] ? modelData[1] + ": " + editSheet.r[modelData[0]] : "")
+                                active: !!root.recEdit && root.recEdit.field === modelData[0]
+                                onTapped: root.openTextEdit(modelData[0], modelData[1] + " time", editSheet.r[modelData[0]]) }
+                    }
+                }
+                Text { text: "NOTES"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
+                Field { width: editColumn.width; hint: "Notes"
+                        value: root.recEdit && root.recEdit.field === "notes" ? root.typed : (editSheet.r.notes || "")
+                        active: !!root.recEdit && root.recEdit.field === "notes"
+                        onTapped: root.openTextEdit("notes", "Notes", editSheet.r.notes) }
+                Text { text: "CATEGORIES"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
+                Flow {
+                    width: editColumn.width
+                    spacing: 10 * root.u
+                    Repeater {
+                        model: root.library ? root.library.categories : []
+                        Button { label: modelData.name; size: 26
+                                 strong: (editSheet.r.categoryUids || []).indexOf(modelData.uid) >= 0
+                                 onTapped: root.toggleCategory(modelData.uid) }
+                    }
+                }
+                Text { width: editColumn.width; wrapMode: Text.WordWrap; font.pixelSize: 24 * root.u; color: "#606060"
+                       text: "To change one ingredient line or step, hold it in the recipe." }
+            }
+        }
+        Button { id: editDone; anchors { right: parent.right; bottom: parent.bottom; margins: 28 * root.u; bottomMargin: 36 * root.u + root.stripH }
+                 label: "Done"; strong: true; size: 30; onTapped: { root.closeKeyboard(); root.editOpen = false; } }
     }
 
     // ---------- add to groceries: a sheet over the recipe ----------
@@ -1622,6 +1751,8 @@ Rectangle {
                                         ["ó","ú","ü","-","/","&","(",")","%","'"],
                                         [".",",",":","½","¼","¾","+","#","!","?"]]
         readonly property var layout: root.symbols ? others : letters
+        // a second button in the bottom row: Delete item, or Remove line for a recipe's line
+        readonly property bool wide: !!root.editing || (!!root.recEdit && (root.recEdit.field === "ingredient" || root.recEdit.field === "step"))
         MouseArea { anchors.fill: parent }           // taps between keys do not reach the list
         Rectangle { anchors { top: parent.top; left: parent.left; right: parent.right } height: 3 * u; color: "black" }
         Column {
@@ -1630,10 +1761,10 @@ Rectangle {
 
             // editing: the item's name, and its quantity in the pantry
             Row {
-                visible: !!root.editing
+                visible: !!root.editing || !!root.recEdit
                 spacing: 8 * u
                 Field { value: root.typed; active: root.field === "name"
-                        hint: "Name"; onTapped: root.field = "name"
+                        hint: root.recEdit ? root.recEdit.label : "Name"; onTapped: root.field = "name"
                         width: keyboard.inner - (qtyField.visible ? qtyField.width + 8 * u : 0) }
                 Field { id: qtyField; visible: !!root.editing && root.currentKey === "pantry"; width: 260 * u
                         value: root.typedQty; active: root.field === "qty"; hint: "Quantity"; onTapped: root.field = "qty" }
@@ -1664,15 +1795,16 @@ Rectangle {
             // bottom row
             Row {
                 spacing: 8 * root.u
-                Button { label: root.editing || root.scaleTyping ? "Cancel" : root.searching ? "Clear" : "Done"; size: 28
-                         width: (root.editing ? 220 : 300) * root.u
+                Button { label: root.editing || root.recEdit || root.scaleTyping ? "Cancel" : root.searching ? "Clear" : "Done"; size: 28
+                         width: (keyboard.wide ? 220 : 300) * root.u
                          onTapped: root.searching ? root.clearSearch() : root.closeKeyboard() }
-                Button { visible: !!root.editing; size: 28; width: 330 * root.u; strong: root.confirmDelete
-                         label: root.confirmDelete ? "Tap again to delete" : "Delete item"; onTapped: root.deleteEdited() }
+                Button { visible: keyboard.wide; size: 28; width: 330 * root.u; strong: root.confirmDelete
+                         label: root.confirmDelete ? "Tap again to " + (root.recEdit ? "remove" : "delete") : root.recEdit ? "Remove line" : "Delete item"
+                         onTapped: root.recEdit ? root.removeLine() : root.deleteEdited() }
                 Button { size: 28; strong: !root.confirmDelete
-                         width: keyboard.inner - (root.editing ? 566 : 308) * root.u
-                         label: root.editing ? "Save" : root.scaleTyping ? "Scale by " + (root.typed || "...") : root.searching ? "Search" : "Add to " + (root.section ? root.section.title : "list")
-                         onTapped: root.editing ? root.saveEdit() : root.scaleTyping ? root.applyTypedScale() : root.searching ? (root.search(), root.closeKeyboard()) : root.addTyped() }
+                         width: keyboard.inner - (keyboard.wide ? 566 : 308) * root.u
+                         label: root.recEdit ? "Save to Paprika" : root.editing ? "Save" : root.scaleTyping ? "Scale by " + (root.typed || "...") : root.searching ? "Search" : "Add to " + (root.section ? root.section.title : "list")
+                         onTapped: root.recEdit ? root.saveRecEdit() : root.editing ? root.saveEdit() : root.scaleTyping ? root.applyTypedScale() : root.searching ? (root.search(), root.closeKeyboard()) : root.addTyped() }
             }
         }
     }
