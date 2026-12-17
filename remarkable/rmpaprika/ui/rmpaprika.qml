@@ -429,7 +429,7 @@ Rectangle {
         if (shooter) shotSoon.restart();
     }
     readonly property string screenKey: [currentKey, page, recipe ? recipe.uid : "", recipeTab, recipePage, libView, libPage,
-                                      menuOpen, choosing, typing, !!problem].join("|")
+                                      menuOpen, choosing, typing, !!problem, cookStep, timersOpen, !!offer, !!alerting].join("|")
     onScreenKeyChanged: if (shooter) shotSoon.restart()
     Timer { id: shotSoon; interval: 400; repeat: false; onTriggered: root.shoot() }
     function shoot() {
