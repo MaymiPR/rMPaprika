@@ -23,6 +23,9 @@ The first public release: the app on the reMarkable. Its server is the Paprika i
   sidebar, without AppLoad (`rmpaprika-<version>-sidebar.zip`, [docs/INSTALL.md](docs/INSTALL.md)). The AppLoad
   build stays.
 - **The logo** stands left of the app's name at the top of the lists, as tall as the header.
+- **Recipes, read only:** a Recipes tab with the library (All Recipes, Most Recent, Top Rated, Favorites,
+  Uncategorized and the categories, a search and a sort) and each recipe with its photo, times, Ingredients and
+  Directions. A tap crosses an ingredient off or highlights a step. Needs rmfakecloud-rs with recipes.
 
 ### Improved
 
