@@ -67,8 +67,9 @@ rMPaprika needs a reMarkable in developer mode with [xovi](https://github.com/as
 2. **Files.** Its Paprika page offers the app's zip, `rmpaprika-<version>-remarkable.zip` (also on the
    [latest release](https://github.com/MaymiPR/rMPaprika/releases/latest)), and the app's settings file `config.qml`
    with the server's address and a token.
-3. **reMarkable.** The page's commands put the `rmpaprika` folder into `/home/root/xovi/exthome/appload/` and
-   `config.qml` into `/home/root/.config/rmpaprika/`.
+3. **reMarkable.** With the tablet linked to the server (**Devices**, **Link**), **Install** beside **rMPaprika app**
+   on the page's **The app on the reMarkable** does it with one button. Otherwise the page's commands put the
+   `rmpaprika` folder into `/home/root/xovi/exthome/appload/` and `config.qml` into `/home/root/.config/rmpaprika/`.
 
 Each release lists SHA-256 checksums in `SHA256SUMS.txt`, and its files carry GitHub build provenance attestations
 (`gh attestation verify <file> --repo MaymiPR/rMPaprika`), so a download can be checked.
