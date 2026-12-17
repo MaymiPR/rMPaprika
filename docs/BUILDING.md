@@ -44,7 +44,7 @@ the token its Paprika page made for the app.
 | `POST /api/add` `{"list", "name"}` | Add a typed item to a list (its uid) or to the pantry (`"pantry"`) |
 | `POST /api/refresh` `{}` | Ask Paprika now |
 | `GET /api/recipes?view=V&sort=S&q=Q&cookbook=C` | The recipes of a view (`all`, `recent`, `top`, `favorites`, `uncategorized`, `category:<uid>`), searched and sorted (`name`, `rating`, `recent`, `total`), with the categories and cookbooks |
-| `GET /api/recipe/<uid>` | One recipe without markup: its ingredients and steps as rows, and what is crossed off and highlighted |
+| `GET /api/recipe/<uid>?scale=S&units=U` | One recipe without markup: its ingredients (scaled by `S`, in `us` or `metric` units when asked) and steps as rows, and what is crossed off and highlighted |
 | `GET /api/photo/<uid>?size=s` | A recipe's photo as a greyscale PNG data address: `s` for the library, `l` for the recipe |
 | `POST /api/recipe/mark` `{"uid", "ingredient" or "step"}` | Cross an ingredient off or on, or highlight a step. Kept on the server, never sent to Paprika |
 | `GET /api/timers` | The timers, each with `left`: milliseconds left as of the answer (0 or less: done) |

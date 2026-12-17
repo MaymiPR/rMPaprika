@@ -91,6 +91,9 @@ Rectangle {
     property int libPage: 0
     property bool menuOpen: false                    // the side menu of views, categories and sort
     property bool searching: false                   // the keyboard types into the search box
+    property var scaleOf: ({})                       // each recipe's scale and units while the app is open
+    property bool scaleOpen: false                   // the Scale & Convert sheet
+    property bool scaleTyping: false                 // the keyboard types a scale
     property var recipe: null                        // the open recipe
     property string recipeTab: "ingredients"         // or "directions"
     property bool showDescription: true
@@ -364,7 +367,7 @@ Rectangle {
     }
     function closeKeyboard() {
         typing = false; typed = ""; typedQty = ""; field = "name"; editing = null
-        shift = false; symbols = false; confirmDelete = false; searching = false
+        shift = false; symbols = false; confirmDelete = false; searching = false; scaleTyping = false
     }
     function press(ch) {
         if (field === "qty") typedQty += ch; else typed += ch;
@@ -429,7 +432,7 @@ Rectangle {
         if (shooter) shotSoon.restart();
     }
     readonly property string screenKey: [currentKey, page, recipe ? recipe.uid : "", recipeTab, recipePage, libView, libPage,
-                                      menuOpen, choosing, typing, !!problem, cookStep, timersOpen, !!offer, !!alerting].join("|")
+                                      menuOpen, choosing, typing, !!problem, cookStep, timersOpen, !!offer, !!alerting, scaleOpen, scaleNow.scale, scaleNow.units].join("|")
     onScreenKeyChanged: if (shooter) shotSoon.restart()
     Timer { id: shotSoon; interval: 400; repeat: false; onTriggered: root.shoot() }
     function shoot() {
@@ -493,8 +496,35 @@ Rectangle {
     readonly property var libShown: libRecipes.slice(libPage * libPerPage, (libPage + 1) * libPerPage)
     onLibShownChanged: if (recipesMode) fetchPhotos(libShown, "s")
 
+    // scale and units: the server answers with the lines scaled and converted
+    function recipeQuery(uid) {
+        var sc = scaleOf[uid] || {};
+        return "?scale=" + encodeURIComponent(sc.scale || "1") + "&units=" + encodeURIComponent(sc.units || "");
+    }
+    function setScale(scale, units) {
+        if (!recipe) return;
+        var copy = Object.assign({}, scaleOf);
+        copy[recipe.uid] = { scale: scale, units: units };
+        scaleOf = copy;
+        openRecipe(recipe.uid, true);
+    }
+    readonly property var scaleNow: (recipe && scaleOf[recipe.uid]) || ({ scale: "1", units: "" })
+    readonly property string scaleLabel: {
+        if (!recipe) return "";
+        var parts = [];
+        if (recipe.scale && recipe.scale !== 1) parts.push(scaleNow.scale + " x");
+        if (recipe.units) parts.push(recipe.units === "us" ? "US" : "Metric");
+        return "Scale & Convert" + (parts.length ? ":  " + parts.join(", ") : "");
+    }
+    function openScaleTyping() { closeKeyboard(); scaleTyping = true; symbols = true; typed = ""; typing = true; }
+    function applyTypedScale() {
+        var t = typed.trim();
+        closeKeyboard();
+        if (t) setScale(t, scaleNow.units);
+    }
+
     function openRecipe(uid, again) {
-        call("GET", "/api/recipe/" + encodeURIComponent(uid), null, 20, function (status, data) {
+        call("GET", "/api/recipe/" + encodeURIComponent(uid) + recipeQuery(uid), null, 20, function (status, data) {
             if (status === 200 && data && data.uid) {
                 if (!again || !recipe || recipe.uid !== data.uid) {
                     if (again) return;               // another recipe was opened meanwhile
@@ -529,6 +559,7 @@ Rectangle {
         var out = [];
         if (!recipe) return out;
         if (recipeTab === "ingredients") {
+            if (recipe.ingredients.length) out.push({ kind: "scalebar", text: "" });
             for (var i = 0; i < recipe.ingredients.length; i++) {
                 var g = recipe.ingredients[i];
                 out.push({ kind: g.heading ? "heading" : "ingredient", i: i,
@@ -554,8 +585,11 @@ Rectangle {
         if (recipe.nutrition) { out.push({ kind: "heading", text: "NUTRITION" }); out.push({ kind: "para", text: esc(recipe.nutrition) }); }
         return out;
     }
-    onRecipeTabChanged: recipePage = 0
-    onRecipeChanged: if (!recipe || (cookStep >= 0 && !(recipe.steps[cookStep] && !recipe.steps[cookStep].heading))) cookStep = -1
+    onRecipeTabChanged: { recipePage = 0; if (recipeTab !== "ingredients") scaleOpen = false; }
+    onRecipeChanged: {
+        if (!recipe) scaleOpen = false;
+        if (!recipe || (cookStep >= 0 && !(recipe.steps[cookStep] && !recipe.steps[cookStep].heading))) cookStep = -1;
+    }
 
     // ---------- cooking ----------
     readonly property var cookSteps: {               // the indexes of the steps that are not headings
@@ -572,7 +606,7 @@ Rectangle {
         var at = cookSteps.indexOf(cookStep) + by;
         if (at >= 0 && at < cookSteps.length) cookStep = cookSteps[at];
     }
-    onCookStepChanged: Qt.callLater(placeCookStep)
+    onCookStepChanged: { if (cookStep >= 0) scaleOpen = false; Qt.callLater(placeCookStep); }
     function placeCookStep() {                       // turn the page so that the current step is near its top
         for (var k = 0; k < recipeRows.length; k++) {
             if (recipeRows[k].kind === "step" && recipeRows[k].i === cookStep) {
@@ -1187,7 +1221,7 @@ Rectangle {
                         readonly property bool struck: modelData.kind === "ingredient" && root.crossed(modelData.i)
                         readonly property bool small: modelData.kind === "heading" || modelData.kind === "toggle"
                         width: recipeColumn.width
-                        height: modelData.kind === "start" ? 120 * root.u
+                        height: modelData.kind === "start" || modelData.kind === "scalebar" ? 120 * root.u
                               : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0) + (small ? 40 : 28) * root.u
                         // a highlighted step: a light grey fill with a thick black left edge
                         Rectangle { visible: row.lit; anchors.fill: parent; color: "#e6e6e6"
@@ -1204,13 +1238,15 @@ Rectangle {
                         }
                         Button { visible: modelData.kind === "start"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                                  label: "Start cooking"; size: 30; onTapped: root.startCooking() }
+                        Button { visible: modelData.kind === "scalebar"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                 label: root.scaleLabel; size: 28; onTapped: { root.closeKeyboard(); root.scaleOpen = true; } }
                         Text { visible: modelData.kind === "step"
                                anchors { left: parent.left; leftMargin: 20 * root.u; top: body.top }
                                text: modelData.n || ""; font.pixelSize: 32 * root.u; font.bold: true
                                color: row.grey ? "#909090" : "black" }
                         Text {
                             id: body
-                            visible: modelData.kind !== "start"
+                            visible: modelData.kind !== "start" && modelData.kind !== "scalebar"
                             anchors { left: parent.left; right: parent.right; top: parent.top
                                       leftMargin: (modelData.kind === "step" ? 76 : modelData.kind === "ingredient" ? 8 : 0) * root.u
                                       rightMargin: 12 * root.u; topMargin: (row.small ? 26 : 14) * root.u }
@@ -1260,6 +1296,53 @@ Rectangle {
             Text { visible: !root.cooking; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                    text: root.recipeTab === "ingredients" ? "Tap an ingredient to cross it off" : "Tap a step to highlight it"
                    font.pixelSize: 24 * u; color: "#909090" }
+        }
+    }
+
+    // ---------- Scale & Convert: a sheet over the recipe's top; the server does the arithmetic ----------
+    Rectangle {
+        id: scaleSheet
+        visible: root.scaleOpen && !!root.recipe
+        anchors { top: header.bottom; left: parent.left; right: parent.right }
+        height: scaleColumn.height + 64 * u
+        color: "white"
+        MouseArea { anchors.fill: parent }
+        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 4 * u; color: "black" }
+        Column {
+            id: scaleColumn
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 28 * u; topMargin: 32 * u }
+            spacing: 22 * u
+            Text { text: "Scale & Convert"; font.pixelSize: 40 * u; font.bold: true; color: "black" }
+            Text { text: "SCALE"; font.pixelSize: 24 * u; font.bold: true; font.letterSpacing: 2 * u; color: "#606060" }
+            Row {
+                spacing: 10 * root.u
+                Repeater {
+                    model: ["1/4", "1/3", "1/2", "1", "2", "3", "4"]
+                    Button { label: modelData; size: 30; width: (scaleColumn.width - 6 * 10 * root.u) / 7
+                             strong: root.scaleNow.scale === modelData
+                             onTapped: root.setScale(modelData, root.scaleNow.units) }
+                }
+            }
+            Field { width: scaleColumn.width; hint: "Type a scale: 1.5, 3/4 or 50%"
+                    value: root.scaleTyping ? root.typed : (["1/4", "1/3", "1/2", "1", "2", "3", "4"].indexOf(root.scaleNow.scale) < 0 ? root.scaleNow.scale + " x" : "")
+                    active: root.scaleTyping; onTapped: root.openScaleTyping() }
+            Text { text: "UNITS"; font.pixelSize: 24 * u; font.bold: true; font.letterSpacing: 2 * u; color: "#606060" }
+            Row {
+                spacing: 10 * root.u
+                Repeater {
+                    model: [["", "As written"], ["us", "US"], ["metric", "Metric"]]
+                    Button { label: modelData[1]; size: 30; width: (scaleColumn.width - 2 * 10 * root.u) / 3
+                             strong: (root.scaleNow.units || "") === modelData[0]
+                             onTapped: root.setScale(root.scaleNow.scale, modelData[0]) }
+                }
+            }
+            Row {
+                spacing: 10 * root.u
+                Button { label: "Reset"; size: 30; width: (scaleColumn.width - 10 * root.u) / 2
+                         onTapped: { root.closeKeyboard(); root.setScale("1", ""); } }
+                Button { label: "Done"; strong: true; size: 30; width: (scaleColumn.width - 10 * root.u) / 2
+                         onTapped: { root.closeKeyboard(); root.scaleOpen = false; } }
+            }
         }
     }
 
@@ -1459,15 +1542,15 @@ Rectangle {
             // bottom row
             Row {
                 spacing: 8 * root.u
-                Button { label: root.editing ? "Cancel" : root.searching ? "Clear" : "Done"; size: 28
+                Button { label: root.editing || root.scaleTyping ? "Cancel" : root.searching ? "Clear" : "Done"; size: 28
                          width: (root.editing ? 220 : 300) * root.u
                          onTapped: root.searching ? root.clearSearch() : root.closeKeyboard() }
                 Button { visible: !!root.editing; size: 28; width: 330 * root.u; strong: root.confirmDelete
                          label: root.confirmDelete ? "Tap again to delete" : "Delete item"; onTapped: root.deleteEdited() }
                 Button { size: 28; strong: !root.confirmDelete
                          width: keyboard.inner - (root.editing ? 566 : 308) * root.u
-                         label: root.editing ? "Save" : root.searching ? "Search" : "Add to " + (root.section ? root.section.title : "list")
-                         onTapped: root.editing ? root.saveEdit() : root.searching ? (root.search(), root.closeKeyboard()) : root.addTyped() }
+                         label: root.editing ? "Save" : root.scaleTyping ? "Scale by " + (root.typed || "...") : root.searching ? "Search" : "Add to " + (root.section ? root.section.title : "list")
+                         onTapped: root.editing ? root.saveEdit() : root.scaleTyping ? root.applyTypedScale() : root.searching ? (root.search(), root.closeKeyboard()) : root.addTyped() }
             }
         }
     }
