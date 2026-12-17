@@ -74,6 +74,7 @@ Rectangle {
     property var store: null                         // keeps the two choices between launches, if available
     property bool confirmRemove: false               // "Remove" was tapped once; a second tap deletes
     property bool checking: false                    // a "check Paprika now" request is on its way
+    property var shooter: null                       // rm-shot's message broker, only when config.qml sets debugShots
     property bool refused: false                     // the server refused the token: asked again only once a minute
 
     // the recipes, read only: what the server sends for the chosen view, search and sort
@@ -396,6 +397,28 @@ Rectangle {
         return n ? sec.title + "  " + n : sec.title;
     }
 
+    // ---------- testing: a picture of each screen (debugShots in config.qml) ----------
+    // rm-shot is a xovi extension that saves the screen when asked through xovi's message broker. It is made here
+    // only when asked for, and a reMarkable without it leaves the app as it is.
+    function startShots() {
+        var tries = ["import net.asivery.XoviMessageBroker; XoviMessageBroker {}",
+                     "import net.asivery.XoviMessageBroker 1.0; XoviMessageBroker {}"];
+        for (var i = 0; i < tries.length && !shooter; i++) {
+            try { shooter = Qt.createQmlObject(tries[i], root); } catch (e) { shooter = null; }
+        }
+        console.log("rMPaprika: debugShots " + (shooter ? "on" : "unavailable (no rm-shot broker)"));
+        if (shooter) shotSoon.restart();
+    }
+    readonly property string screenKey: [currentKey, page, recipe ? recipe.uid : "", recipeTab, recipePage, libView, libPage,
+                                      menuOpen, choosing, typing, !!problem].join("|")
+    onScreenKeyChanged: if (shooter) shotSoon.restart()
+    Timer { id: shotSoon; interval: 400; repeat: false; onTriggered: root.shoot() }
+    function shoot() {
+        var said = "";
+        try { said = shooter.sendSimpleSignal("takeScreenshot", "/home/root/screenshots,1200"); } catch (e) { said = String(e); }
+        console.log("rMPaprika: screenshot of " + screenKey + ": " + said);
+    }
+
     // ---------- the recipes ----------
     function loadLibrary() {
         if (!config) return;
@@ -524,6 +547,7 @@ Rectangle {
         tickedLast = config.tickedLast === true;
         scrolling = config.scrolling === true;
         openStore();
+        if (config.debugShots === true) startShots();
         poll();
         checkNow();
     }
