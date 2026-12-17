@@ -753,9 +753,9 @@ Rectangle {
         id: photoBox
         property string uid: ""
         property string size: "s"
-        readonly property string data: root.photos[uid + "/" + size] || ""
+        readonly property string picture: root.photos[uid + "/" + size] || ""
         color: "#e4e4e4"; radius: 8 * root.u
-        Image { anchors.fill: parent; source: photoBox.data; visible: !!photoBox.data
+        Image { anchors.fill: parent; source: photoBox.picture; visible: !!photoBox.picture
                 fillMode: Image.PreserveAspectCrop; clip: true; smooth: true }
     }
 
