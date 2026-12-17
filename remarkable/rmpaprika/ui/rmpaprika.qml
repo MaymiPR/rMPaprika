@@ -7,7 +7,8 @@
 // /api/edit, /api/delete) and keeps one request open so that changes made on a phone show up by themselves
 // (long polling: GET /api/state?version=V&wait=25). The recipes are read only: GET /api/recipes (a view, search and
 // sort), /api/recipe/<uid> and /api/photo/<uid>; crossing off and highlighting go to POST /api/recipe/mark and stay
-// on the server.
+// on the server. Cooking: a step's durations start timers (GET /api/timers, POST /api/timers/add, start, pause,
+// remove), which the server keeps; the countdown and the alert run here.
 //
 // The address and token are read from /home/root/.config/rmpaprika/config.qml (see
 // config.example.qml). The two choices on the settings screen are kept in settings.conf
@@ -97,6 +98,22 @@ Rectangle {
     property var photos: ({})                        // "uid/size" to a data address
     property var photoAsked: ({})
 
+    // cooking: the steps one at a time, and timers. A timer is an end time: its text changes only when the coarse
+    // remaining time it shows changes, so the screen is redrawn rarely.
+    property bool hasTimers: false                   // the server keeps timers (an older one does not)
+    property var timersVersion: 0
+    property var timers: []                          // the server's, each with endAt: when it ends by this clock
+    property int cookStep: -1                        // the step cook mode is on (an index of recipe.steps); -1: off
+    property real cookTop: 0                         // where that step starts in the page
+    property var offer: null                         // a tapped duration: the card that starts a timer from it
+    property bool timersOpen: false                  // the sheet of all timers
+    property var alerting: null                      // the timer whose end is being shown
+    property var alerted: ({})                       // timers already shown as done
+    property int flashes: 0
+    property real clock: Date.now()                  // moves only when a timer's text must change
+    readonly property bool cooking: cookStep >= 0 && !!recipe
+    readonly property real stripH: (hasTimers && timers.length && !typing && !timersOpen) ? 92 * u : 0
+
     readonly property var section: {
         if (recipesMode) return null;
         for (var i = 0; i < sections.length; i++)
@@ -160,6 +177,8 @@ Rectangle {
         var found = false;
         for (var i = 0; i < sections.length; i++) if (sections[i].key === currentKey) found = true;
         hasRecipes = !!state.recipes;
+        hasTimers = !!state.timers;
+        if (state.timers && state.timers.version !== timersVersion) { timersVersion = state.timers.version; loadTimers(); }
         if (recipesMode && hasRecipes) found = true;
         if (!found && sections.length) { currentKey = sections[0].key; page = 0; }
         if (state.recipes && state.recipes.version !== recipesVersion) {
@@ -523,11 +542,12 @@ Rectangle {
             if (showDescription) out.push({ kind: "para", text: esc(recipe.description) });
         }
         if (recipe.steps.length) out.push({ kind: "heading", text: "DIRECTIONS" });
+        if (cookSteps.length && cookStep < 0) out.push({ kind: "start", text: "" });
         var n = 0;
         for (var j = 0; j < recipe.steps.length; j++) {
             var st = recipe.steps[j];
             if (st.heading) out.push({ kind: "heading", text: esc(st.text.toUpperCase()) });
-            else out.push({ kind: "step", i: j, n: ++n, text: esc(st.text) });
+            else out.push({ kind: "step", i: j, n: ++n, text: stepText(st), uses: usesText(st) });
         }
         if (!recipe.steps.length) out.push({ kind: "note", text: "No directions." });
         if (recipe.notes) { out.push({ kind: "heading", text: "NOTES" }); out.push({ kind: "para", text: esc(recipe.notes) }); }
@@ -535,6 +555,127 @@ Rectangle {
         return out;
     }
     onRecipeTabChanged: recipePage = 0
+    onRecipeChanged: if (!recipe || (cookStep >= 0 && !(recipe.steps[cookStep] && !recipe.steps[cookStep].heading))) cookStep = -1
+
+    // ---------- cooking ----------
+    readonly property var cookSteps: {               // the indexes of the steps that are not headings
+        var out = [];
+        if (recipe) for (var i = 0; i < recipe.steps.length; i++) if (!recipe.steps[i].heading) out.push(i);
+        return out;
+    }
+    function startCooking() {
+        if (!cookSteps.length) return;
+        recipeTab = "directions";
+        cookStep = cookSteps[0];
+    }
+    function cookMove(by) {
+        var at = cookSteps.indexOf(cookStep) + by;
+        if (at >= 0 && at < cookSteps.length) cookStep = cookSteps[at];
+    }
+    onCookStepChanged: Qt.callLater(placeCookStep)
+    function placeCookStep() {                       // turn the page so that the current step is near its top
+        for (var k = 0; k < recipeRows.length; k++) {
+            if (recipeRows[k].kind === "step" && recipeRows[k].i === cookStep) {
+                var item = recipeRepeater.itemAt(k);
+                if (item) cookTop = item.y;
+                return;
+            }
+        }
+    }
+    function stepText(st) {                          // a step with its durations as links, when timers can be made
+        if (!st.pieces || !hasTimers) return esc(st.text);
+        var t = "";
+        for (var k = 0; k < st.pieces.length; k++) {
+            var piece = st.pieces[k];
+            t += piece.seconds ? "<a href=\"" + k + "\">" + esc(piece.text) + "</a>" : esc(piece.text);
+        }
+        return t;
+    }
+    function usesText(st) {
+        if (!st.uses || !st.uses.length) return "";
+        var names = [];
+        for (var k = 0; k < st.uses.length; k++) {
+            var g = recipe.ingredients[st.uses[k]];
+            if (g) names.push((g.qty ? g.qty + " " : "") + g.text);
+        }
+        return "Uses: " + names.join("; ");
+    }
+    function offerTimer(stepIndex, pieceIndex) {
+        var st = recipe.steps[stepIndex], piece = st.pieces[pieceIndex];
+        offer = { seconds: piece.seconds, upto: piece.upto, recipe: recipe.uid,
+                  step: stepIndex, name: recipe.name + ", step " + (cookSteps.indexOf(stepIndex) + 1) };
+    }
+
+    // ---------- timers ----------
+    function loadTimers() {
+        call("GET", "/api/timers", null, 20, function (status, data) { if (status === 200 && data && data.timers) takeTimers(data); });
+    }
+    function takeTimers(data) {
+        var t = Date.now(), out = [];
+        for (var i = 0; i < data.timers.length; i++) {
+            var x = data.timers[i];
+            out.push({ id: x.id, name: x.name, recipe: x.recipe, step: x.step, seconds: x.seconds, running: x.running,
+                       left: x.left, endAt: x.running ? t + x.left : 0 });
+        }
+        timers = out;
+        retick();
+    }
+    function timerChange(what, body, then) {
+        call("POST", "/api/timers/" + what, body, 20, function (status, data) {
+            if (status === 200 && data && data.timers) { takeTimers(data); if (then) then(data); }
+            else problem = explain(status, data);
+        });
+    }
+    function startOffered() {
+        var o = offer;
+        offer = null;
+        timerChange("add", { name: o.name, recipe: o.recipe, step: o.step, seconds: o.seconds }, function (data) {
+            var id = 0;
+            for (var i = 0; i < data.timers.length; i++) id = Math.max(id, data.timers[i].id);
+            if (id) timerChange("start", { id: id });
+        });
+    }
+    function leftOf(x) { return x.running ? x.endAt - clock : x.left; }
+    function grain(ms) { return ms > 3600000 ? 300 : ms > 60000 ? 60 : 10; }   // seconds per step of the text
+    function coarse(ms) {                            // more than an hour: 5 min steps; under a minute: 10 s steps
+        if (ms <= 0) return "done";
+        var g = grain(ms), shown = Math.ceil(ms / 1000 / g) * g;
+        if (shown >= 3600) return Math.floor(shown / 3600) + " h" + (shown % 3600 ? " " + Math.round(shown % 3600 / 60) + " min" : "");
+        if (shown >= 60) return Math.round(shown / 60) + " min";
+        return shown + " s";
+    }
+    function seconds(n) { return coarse(n * 1000); }
+    function ago(ms) {
+        var m = Math.floor(-ms / 60000);
+        return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.floor(m / 60) + " h " + (m % 60) + " min ago";
+    }
+    function retick() {                              // the next moment any timer's text changes, and ends
+        clock = Date.now();
+        var wait = 3600000;
+        for (var i = 0; i < timers.length; i++) {
+            var x = timers[i];
+            if (!x.running) continue;
+            var ms = x.endAt - clock;
+            if (ms <= 0) {
+                if (!alerted[x.id] && !alerting) { var a = Object.assign({}, alerted); a[x.id] = true; alerted = a; alerting = x; flashes = 6; flash.restart(); }
+                wait = Math.min(wait, 60000);      // "done 2 min ago" moves once a minute
+                continue;
+            }
+            var g = grain(ms) * 1000, shown = Math.ceil(ms / g) * g;
+            wait = Math.min(wait, ms - (shown - g));
+        }
+        tick.interval = Math.max(200, wait + 50);
+        tick.restart();
+    }
+    Timer { id: tick; repeat: false; onTriggered: root.retick() }
+    // the end of a timer, on a device without sound: the card turns black and white three times, then stays
+    Timer { id: flash; interval: 1000; repeat: true
+            onTriggered: { root.flashes -= 1; if (root.flashes <= 0) stop(); } }
+    function dismissAlert() {
+        var x = alerting;
+        alerting = null; flashes = 0; flash.stop();
+        if (x) timerChange("remove", { id: x.id });
+    }
 
     Component.onCompleted: {
         var component = Qt.createComponent(configPath);
@@ -760,7 +901,7 @@ Rectangle {
     // ---------- footer: pages ----------
     Item {
         id: footer
-        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u }
+        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 28 * u + root.stripH }
         height: 96 * u
         visible: !root.typing && !root.recipesMode
         Row {
@@ -876,7 +1017,7 @@ Rectangle {
 
         Item {
             id: libFooter
-            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; bottomMargin: 28 * u }
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; bottomMargin: 28 * u + root.stripH }
             height: 96 * u
             visible: !root.typing
             Pager { anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -1026,46 +1167,68 @@ Rectangle {
             flickableDirection: Flickable.VerticalFlick; boundsBehavior: Flickable.StopAtBounds
             readonly property real step: Math.max(1, height - 64 * root.u)
             readonly property int pageCount: contentHeight <= height ? 1 : Math.ceil((contentHeight - height) / step) + 1
-            Binding { target: recipeBody; property: "contentY"; when: !root.scrolling
+            Binding { target: recipeBody; property: "contentY"; when: !root.scrolling && !root.cooking
                       value: Math.max(0, Math.min(root.recipePage * recipeBody.step, recipeBody.contentHeight - recipeBody.height)) }
+            Binding { target: recipeBody; property: "contentY"; when: root.cooking
+                      value: Math.max(0, Math.min(root.cookTop - 24 * root.u, recipeBody.contentHeight - recipeBody.height)) }
             onPageCountChanged: if (root.recipePage >= pageCount) root.recipePage = pageCount - 1
             Column {
                 id: recipeColumn
                 width: recipeBody.width
                 Repeater {
+                    id: recipeRepeater
                     model: root.recipeRows
                     Item {
                         id: row
-                        readonly property bool lit: modelData.kind === "step" && !!root.recipe && root.recipe.marks.step === modelData.i
+                        // cooking: the current step is boxed and the others are grey; else the highlighted step
+                        readonly property bool lit: modelData.kind === "step" && !!root.recipe
+                                                    && (root.cooking ? root.cookStep === modelData.i : root.recipe.marks.step === modelData.i)
+                        readonly property bool grey: root.cooking && modelData.kind === "step" && !lit
                         readonly property bool struck: modelData.kind === "ingredient" && root.crossed(modelData.i)
                         readonly property bool small: modelData.kind === "heading" || modelData.kind === "toggle"
                         width: recipeColumn.width
-                        height: body.implicitHeight + (small ? 40 : 28) * root.u
+                        height: modelData.kind === "start" ? 120 * root.u
+                              : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0) + (small ? 40 : 28) * root.u
                         // a highlighted step: a light grey fill with a thick black left edge
                         Rectangle { visible: row.lit; anchors.fill: parent; color: "#e6e6e6"
                                     Rectangle { width: 8 * root.u; height: parent.height; color: "black" } }
-                        Text { visible: modelData.kind === "step"
-                               anchors { left: parent.left; leftMargin: 20 * root.u; top: body.top }
-                               text: modelData.n || ""; font.pixelSize: 32 * root.u; font.bold: true; color: "black" }
-                        Text {
-                            id: body
-                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom
-                                      leftMargin: (modelData.kind === "step" ? 76 : modelData.kind === "ingredient" ? 8 : 0) * root.u
-                                      rightMargin: 12 * root.u; bottomMargin: 14 * root.u }
-                            text: modelData.text; textFormat: Text.StyledText; wrapMode: Text.Wrap
-                            font.pixelSize: (row.small ? 24 : 32) * root.u
-                            font.bold: row.small
-                            font.letterSpacing: (row.small ? 2 : 0) * root.u
-                            font.strikeout: row.struck
-                            color: row.struck || modelData.kind === "note" ? "#808080" : "black"
-                        }
+                        // below the texts, so that a tap on a duration reaches its link
                         MouseArea {
                             anchors.fill: parent
                             enabled: modelData.kind === "ingredient" || modelData.kind === "step" || modelData.kind === "toggle"
                             onClicked: {
                                 if (modelData.kind === "toggle") root.showDescription = !root.showDescription;
+                                else if (root.cooking && modelData.kind === "step") root.cookStep = modelData.i;
                                 else root.mark(modelData.kind, modelData.i);
                             }
+                        }
+                        Button { visible: modelData.kind === "start"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                 label: "Start cooking"; size: 30; onTapped: root.startCooking() }
+                        Text { visible: modelData.kind === "step"
+                               anchors { left: parent.left; leftMargin: 20 * root.u; top: body.top }
+                               text: modelData.n || ""; font.pixelSize: 32 * root.u; font.bold: true
+                               color: row.grey ? "#909090" : "black" }
+                        Text {
+                            id: body
+                            visible: modelData.kind !== "start"
+                            anchors { left: parent.left; right: parent.right; top: parent.top
+                                      leftMargin: (modelData.kind === "step" ? 76 : modelData.kind === "ingredient" ? 8 : 0) * root.u
+                                      rightMargin: 12 * root.u; topMargin: (row.small ? 26 : 14) * root.u }
+                            text: modelData.text; textFormat: Text.StyledText; wrapMode: Text.Wrap
+                            font.pixelSize: (row.small ? 24 : 32) * root.u
+                            font.bold: row.small
+                            font.letterSpacing: (row.small ? 2 : 0) * root.u
+                            font.strikeout: row.struck
+                            color: row.struck || row.grey || modelData.kind === "note" ? "#808080" : "black"
+                            linkColor: color
+                            onLinkActivated: (link) => root.offerTimer(modelData.i, parseInt(link))
+                        }
+                        // cooking: what the current step uses
+                        Text {
+                            id: uses
+                            visible: row.lit && root.cooking && !!modelData.uses
+                            anchors { left: body.left; right: body.right; top: body.bottom; topMargin: 10 * root.u }
+                            text: modelData.uses || ""; wrapMode: Text.Wrap; font.pixelSize: 26 * root.u; color: "#505050"
                         }
                     }
                 }
@@ -1074,14 +1237,146 @@ Rectangle {
 
         Item {
             id: recipeFooter
-            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u }
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 28 * u + root.stripH }
             height: 96 * u
-            Pager { visible: !root.scrolling && recipeBody.pageCount > 1
+            Row {                                    // cooking: big targets for the next and the previous step
+                visible: root.cooking
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                spacing: 14 * root.u
+                Button { label: "< Previous"; size: 28; width: 230 * root.u; opacity: root.cookSteps.indexOf(root.cookStep) > 0 ? 1 : 0.3
+                         onTapped: root.cookMove(-1) }
+                Text { width: parent.width - 3 * 14 * root.u - 230 * root.u - 230 * root.u - 150 * root.u
+                       anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignHCenter
+                       text: "Step " + (root.cookSteps.indexOf(root.cookStep) + 1) + " of " + root.cookSteps.length
+                       font.pixelSize: 30 * root.u; font.bold: true; color: "black" }
+                Button { label: "Next >"; size: 28; width: 230 * root.u
+                         opacity: root.cookSteps.indexOf(root.cookStep) < root.cookSteps.length - 1 ? 1 : 0.3
+                         onTapped: root.cookMove(1) }
+                Button { label: "Stop"; size: 28; width: 150 * root.u; onTapped: root.cookStep = -1 }
+            }
+            Pager { visible: !root.cooking && !root.scrolling && recipeBody.pageCount > 1
                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                     current: root.recipePage; count: recipeBody.pageCount; onTurned: (to) => root.recipePage = to }
-            Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            Text { visible: !root.cooking; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                    text: root.recipeTab === "ingredients" ? "Tap an ingredient to cross it off" : "Tap a step to highlight it"
                    font.pixelSize: 24 * u; color: "#909090" }
+        }
+    }
+
+    // ---------- timers: the strip at the bottom, the sheet of all of them, the card of a duration, the alert ----------
+    Item {
+        id: strip
+        visible: root.stripH > 0
+        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 16 * u }
+        height: 76 * u
+        Row {
+            anchors.right: parent.right
+            spacing: 12 * root.u
+            Repeater {
+                model: root.timers.slice(0, 3)
+                Rectangle {
+                    height: 76 * root.u; width: chip.implicitWidth + 36 * root.u; radius: 38 * root.u
+                    border.width: 3 * root.u; border.color: "black"; color: "white"
+                    Text { id: chip; anchors.centerIn: parent; font.pixelSize: 26 * root.u; color: "black"
+                           text: modelData.name.slice(0, 22) + "  " + (modelData.running ? root.coarse(root.leftOf(modelData)) : "paused") }
+                }
+            }
+            Text { visible: root.timers.length > 3; anchors.verticalCenter: parent.verticalCenter
+                   text: "+" + (root.timers.length - 3); font.pixelSize: 26 * root.u; color: "black" }
+        }
+        MouseArea { anchors.fill: parent; onClicked: root.timersOpen = true }
+    }
+
+    Rectangle {
+        visible: root.timersOpen
+        anchors { top: header.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        color: "white"
+        MouseArea { anchors.fill: parent }
+        Rectangle { anchors { top: parent.top; left: parent.left; right: parent.right } height: 3 * u; color: "black" }
+        Column {
+            anchors { fill: parent; margins: 28 * u; topMargin: 40 * u }
+            spacing: 24 * u
+            Text { text: "Timers"; font.pixelSize: 40 * u; font.bold: true; color: "black" }
+            Text { visible: !root.timers.length; text: "No timers. Tap a time in a recipe's directions to start one."
+                   width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 30 * u; color: "#606060" }
+            Repeater {
+                model: root.timers
+                Item {
+                    width: parent.width; height: 120 * root.u
+                    Column {
+                        anchors { left: parent.left; right: buttons.left; rightMargin: 20 * root.u; verticalCenter: parent.verticalCenter }
+                        Text { width: parent.width; elide: Text.ElideRight; text: modelData.name; font.pixelSize: 30 * root.u; font.bold: true; color: "black" }
+                        Text { font.pixelSize: 26 * root.u; color: "#505050"
+                               text: !modelData.running ? "paused, " + root.coarse(modelData.left) + " left"
+                                   : root.leftOf(modelData) <= 0 ? "done " + root.ago(root.leftOf(modelData))
+                                   : root.coarse(root.leftOf(modelData)) + " left, ready " + Qt.formatTime(new Date(modelData.endAt), "hh:mm") }
+                    }
+                    Row {
+                        id: buttons
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        spacing: 12 * root.u
+                        Button { visible: root.leftOf(modelData) > 0; size: 26; width: 150 * root.u
+                                 label: modelData.running ? "Pause" : "Start"
+                                 onTapped: root.timerChange(modelData.running ? "pause" : "start", { id: modelData.id }) }
+                        Button { size: 26; width: 150 * root.u; label: "Remove"; onTapped: root.timerChange("remove", { id: modelData.id }) }
+                    }
+                    Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1 * root.u; color: "#b0b0b0" }
+                }
+            }
+            Button { label: "Done"; strong: true; width: parent.width; onTapped: root.timersOpen = false }
+        }
+    }
+
+    // a tapped duration: what the timer will be, and Start
+    Item {
+        visible: !!root.offer
+        anchors.fill: parent
+        MouseArea { anchors.fill: parent; onClicked: root.offer = null }
+        Rectangle {
+            anchors.centerIn: parent
+            width: 700 * root.u; height: offerColumn.height + 64 * root.u
+            color: "white"; border.width: 4 * root.u; border.color: "black"; radius: 16 * root.u
+            MouseArea { anchors.fill: parent }
+            Column {
+                id: offerColumn
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 32 * root.u }
+                spacing: 20 * root.u
+                Text { anchors.horizontalCenter: parent.horizontalCenter; font.pixelSize: 64 * root.u; font.bold: true; color: "black"
+                       text: root.offer ? root.seconds(root.offer.seconds) : "" }
+                Text { visible: !!root.offer && root.offer.upto > 0; anchors.horizontalCenter: parent.horizontalCenter
+                       font.pixelSize: 26 * root.u; color: "#505050"
+                       text: root.offer && root.offer.upto ? "the recipe says up to " + root.seconds(root.offer.upto) : "" }
+                Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                       font.pixelSize: 28 * root.u; color: "black"; text: root.offer ? root.offer.name : "" }
+                Row {
+                    spacing: 14 * root.u
+                    Button { label: "Cancel"; size: 28; width: (offerColumn.width - 14 * root.u) / 2; onTapped: root.offer = null }
+                    Button { label: "Start timer"; strong: true; size: 28; width: (offerColumn.width - 14 * root.u) / 2; onTapped: root.startOffered() }
+                }
+            }
+        }
+    }
+
+    // a timer ended: a card over everything, black and white in turn three times, then steady until OK
+    Rectangle {
+        id: alertCard
+        visible: !!root.alerting
+        anchors.fill: parent
+        readonly property bool dark: root.flashes > 0 && root.flashes % 2 === 0
+        color: dark ? "black" : "white"
+        MouseArea { anchors.fill: parent }
+        Column {
+            anchors.centerIn: parent
+            width: parent.width - 120 * root.u
+            spacing: 36 * root.u
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                   text: root.alerting ? root.alerting.name : ""; font.pixelSize: 48 * root.u; font.bold: true
+                   color: alertCard.dark ? "white" : "black" }
+            Text { width: parent.width; horizontalAlignment: Text.AlignHCenter
+                   text: root.alerting ? "Time is up, " + root.ago(root.leftOf(root.alerting)) : ""
+                   font.pixelSize: 40 * root.u; color: alertCard.dark ? "white" : "black" }
+            Button { anchors.horizontalCenter: parent.horizontalCenter; label: "OK"; strong: !alertCard.dark; size: 40
+                     width: 360 * root.u; height: 120 * root.u; onTapped: root.dismissAlert() }
         }
     }
 

@@ -26,6 +26,9 @@ The first public release: the app on the reMarkable. Its server is the Paprika i
 - **Recipes, read only:** a Recipes tab with the library (All Recipes, Most Recent, Top Rated, Favorites,
   Uncategorized and the categories, a search and a sort) and each recipe with its photo, times, Ingredients and
   Directions. A tap crosses an ingredient off or highlights a step. Needs rmfakecloud-rs with recipes.
+- **Cook mode and timers:** **Start cooking** shows one step at a time with what it uses. Times in the directions
+  start timers, kept by the server, shown at the bottom and announced by a flashing card when they end. Timers run
+  while the app is open; one that ended meanwhile is shown when it opens.
 
 ### Improved
 
