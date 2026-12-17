@@ -74,6 +74,7 @@ Rectangle {
     property var store: null                         // keeps the two choices between launches, if available
     property bool confirmRemove: false               // "Remove" was tapped once; a second tap deletes
     property bool checking: false                    // a "check Paprika now" request is on its way
+    property bool refused: false                     // the server refused the token: asked again only once a minute
 
     // the recipes, read only: what the server sends for the chosen view, search and sort
     property bool hasRecipes: false                  // the server reads recipes (an older one does not)
@@ -208,7 +209,7 @@ Rectangle {
     }
 
     function explain(status, data) {
-        if (status === 401) return "The server refused the token. Check config.qml.";
+        if (status === 401) return "This tablet's Paprika link was refused: reinstall from the cloud's page.";
         if (status === 0) return "Cannot reach the server. Trying again...";
         return (data && data.error) ? data.error : "The server answered with error " + status;
     }
@@ -221,18 +222,37 @@ Rectangle {
             if (!alive) return;
             if (status === 200) {
                 offline = false;
+                refused = false;
                 problem = "";
                 if (!outbox.length) take(data);
                 poll();
                 pump();
             } else {
                 if (status === 0) offline = true;
+                // a refused token: config.qml may hold a newer one, so it is read again and tried at once
+                if (status === 401 && reloadConfig()) { poll(); return; }
+                refused = status === 401;
                 problem = explain(status, data);
+                again.interval = refused ? 60000 : 5000;
                 again.start();
             }
         });
     }
     Timer { id: again; interval: 5000; repeat: false; onTriggered: root.poll() }
+    // config.qml read again, past Qt's cache of the file: true when it holds another address or token
+    function reloadConfig() {
+        var component = Qt.createComponent(configPath + "?read=" + Date.now());
+        if (component.status !== Component.Ready) return false;
+        var fresh = component.createObject(root);
+        if (!fresh || !fresh.url || !fresh.token || (fresh.url === config.url && fresh.token === config.token)) {
+            if (fresh) fresh.destroy();
+            return false;
+        }
+        var old = config;
+        config = fresh;
+        old.destroy();
+        return true;
+    }
 
     // Every change goes through the outbox, one at a time and in order. If the server cannot be
     // reached, the change stays there and is sent when the connection is back.
