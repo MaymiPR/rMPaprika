@@ -1372,7 +1372,7 @@ Rectangle {
                         width: recipeColumn.width
                         height: modelData.kind === "start" || modelData.kind === "scalebar" ? 120 * root.u
                               : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0)
-                                + (litTools.visible ? litTools.height + 14 * root.u : 0) + (small ? 40 : 28) * root.u
+                                + (small ? 40 : 28) * root.u
                         // a highlighted step: a light grey fill with a thick black left edge
                         Rectangle { visible: row.lit; anchors.fill: parent; color: "#e6e6e6"
                                     Rectangle { width: 8 * root.u; height: parent.height; color: "black" } }
@@ -1387,9 +1387,18 @@ Rectangle {
                             }
                             onPressAndHold: if (modelData.kind !== "toggle") root.openLineEdit(modelData.kind, modelData.i)
                         }
-                        Button { visible: modelData.kind === "start"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                                 label: root.litNumber ? "Start at step " + root.litNumber : "Start cooking"; size: 30
-                                 onTapped: root.startCooking(root.litNumber ? root.recipe.marks.step : undefined) }
+                        // at the top of the directions, never under the footer: Start cooking, and with a step highlighted
+                        // Start at step N and a quiet Edit step (holding a step or a line edits it too)
+                        Row { visible: modelData.kind === "start"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                              spacing: 16 * root.u
+                              Button { label: "Start cooking"; size: 30; onTapped: root.startCooking() }
+                              Button { visible: root.litNumber > 0; label: "Start at step " + root.litNumber; size: 30
+                                       onTapped: root.startCooking(root.recipe.marks.step) }
+                              Text { textFormat: Text.PlainText; visible: root.litNumber > 0; anchors.verticalCenter: parent.verticalCenter
+                                     text: "Edit step"; font.pixelSize: 26 * root.u; font.underline: true; color: "#404040"
+                                     leftPadding: 8 * root.u
+                                     MouseArea { anchors { fill: parent; margins: -20 * root.u }
+                                                 onClicked: root.openLineEdit("step", root.recipe.marks.step) } } }
                         Row { visible: modelData.kind === "scalebar"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                               spacing: 16 * root.u
                             Button { label: root.scaleLabel; size: 28; onTapped: { root.closeKeyboard(); root.groc = null; root.scaleOpen = true; } }
@@ -1424,13 +1433,6 @@ Rectangle {
                             anchors { left: body.left; right: body.right; top: body.bottom; topMargin: 10 * root.u }
                             text: modelData.uses || ""; wrapMode: Text.Wrap; font.pixelSize: 26 * root.u; color: "#505050"
                         }
-                        // a highlighted step, not cooking yet: cooking can start from it, and it can be edited (holding
-                        // any step or ingredient line does the same)
-                        Row { id: litTools; visible: row.lit && !root.cooking && modelData.kind === "step"
-                              anchors { left: body.left; top: body.bottom; topMargin: 14 * root.u }
-                              spacing: 14 * root.u
-                              Button { label: "Start here"; size: 26; onTapped: root.startCooking(modelData.i) }
-                              Button { label: "Edit"; size: 26; onTapped: root.openLineEdit("step", modelData.i) } }
                     }
                 }
             }
