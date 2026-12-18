@@ -1372,7 +1372,7 @@ Rectangle {
                         width: recipeColumn.width
                         height: modelData.kind === "start" || modelData.kind === "scalebar" ? 120 * root.u
                               : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0)
-                                + (startHere.visible ? startHere.height + 14 * root.u : 0) + (small ? 40 : 28) * root.u
+                                + (litTools.visible ? litTools.height + 14 * root.u : 0) + (small ? 40 : 28) * root.u
                         // a highlighted step: a light grey fill with a thick black left edge
                         Rectangle { visible: row.lit; anchors.fill: parent; color: "#e6e6e6"
                                     Rectangle { width: 8 * root.u; height: parent.height; color: "black" } }
@@ -1424,10 +1424,13 @@ Rectangle {
                             anchors { left: body.left; right: body.right; top: body.bottom; topMargin: 10 * root.u }
                             text: modelData.uses || ""; wrapMode: Text.Wrap; font.pixelSize: 26 * root.u; color: "#505050"
                         }
-                        // a highlighted step, not cooking yet: cooking can start from it
-                        Button { id: startHere; visible: row.lit && !root.cooking && modelData.kind === "step"
-                                 anchors { left: body.left; top: body.bottom; topMargin: 14 * root.u }
-                                 label: "Start here"; size: 26; onTapped: root.startCooking(modelData.i) }
+                        // a highlighted step, not cooking yet: cooking can start from it, and it can be edited (holding
+                        // any step or ingredient line does the same)
+                        Row { id: litTools; visible: row.lit && !root.cooking && modelData.kind === "step"
+                              anchors { left: body.left; top: body.bottom; topMargin: 14 * root.u }
+                              spacing: 14 * root.u
+                              Button { label: "Start here"; size: 26; onTapped: root.startCooking(modelData.i) }
+                              Button { label: "Edit"; size: 26; onTapped: root.openLineEdit("step", modelData.i) } }
                     }
                 }
             }
