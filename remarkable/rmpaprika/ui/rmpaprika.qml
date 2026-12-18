@@ -420,11 +420,15 @@ Rectangle {
         if (toRecipes && !library) loadLibrary();
     }
     function closeKeyboard() {
-        typing = false; typed = ""; typedQty = ""; field = "name"; editing = null
+        typing = false; typed = ""; typedQty = ""; field = "name"; editing = null; caret = -1
         shift = false; symbols = false; confirmDelete = false; searching = false; scaleTyping = false; recEdit = null
     }
+    // where the keys type in `typed`: -1 (or past its end) is the end; a tap in the edit box moves it
+    property int caret: -1
+    readonly property int caretAt: caret < 0 || caret > typed.length ? typed.length : caret
     function press(ch) {
-        if (field === "qty") typedQty += ch; else typed += ch;
+        if (field === "qty") typedQty += ch;
+        else { var at = caretAt; typed = typed.slice(0, at) + ch + typed.slice(at); caret = at + ch.length; }
         shift = false;
         if (searching) searchSoon.restart();
     }
@@ -438,7 +442,8 @@ Rectangle {
         else addTyped();
     }
     function backspace() {
-        if (field === "qty") typedQty = typedQty.slice(0, -1); else typed = typed.slice(0, -1);
+        if (field === "qty") typedQty = typedQty.slice(0, -1);
+        else { var at = caretAt; if (at > 0) { typed = typed.slice(0, at - 1) + typed.slice(at); caret = at - 1; } }
         if (searching) searchSoon.restart();
     }
     function openAdd() {                             // a tap on the add box above the list
@@ -1005,17 +1010,71 @@ Rectangle {
         property bool active: false
         // more than one line (the notes): line breaks show as they are, and the end of the text stays in view
         property int lines: 1
+        property bool caretHere: true                // the box shows root.typed, so the caret is root's
+        readonly property string shown: {
+            var v = lines > 1 ? value : value.replace(/\n/g, " / ");
+            if (!active) return v;
+            var at = caretHere ? Math.min(root.caretAt, value.length) : value.length;
+            return v.slice(0, at) + "|" + v.slice(at);
+        }
         signal tapped
         height: (lines > 1 ? 40 + 44 * lines : 96) * root.u; radius: 10 * root.u
         border.width: (active ? 5 : 2) * root.u; border.color: "black"
         Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u }
                verticalAlignment: fieldBox.lines > 1 ? Text.AlignBottom : Text.AlignVCenter
                wrapMode: fieldBox.lines > 1 ? Text.Wrap : Text.NoWrap; clip: true
-               text: fieldBox.value ? (fieldBox.lines > 1 ? fieldBox.value : fieldBox.value.replace(/\n/g, " / ")) + (fieldBox.active ? "|" : "")
-                                    : (fieldBox.active ? "|" : fieldBox.hint)
+               text: fieldBox.value ? fieldBox.shown : (fieldBox.active ? "|" : fieldBox.hint)
                font.pixelSize: 34 * root.u; elide: fieldBox.lines > 1 ? Text.ElideNone : Text.ElideLeft
                color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
         MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
+    }
+
+    // a box for a step, an ingredient line or the notes: as tall as the text up to maxHeight, then it scrolls; while
+    // active a tap in it puts the caret there, and the caret is kept in view
+    component TextBox: Rectangle {
+        id: box
+        property string value: ""
+        property string hint: ""
+        property bool active: false
+        property real maxHeight: 400 * root.u
+        property real minHeight: 96 * root.u
+        signal tapped
+        readonly property int at: Math.min(root.caretAt, value.length)
+        height: Math.max(minHeight, Math.min(maxHeight, shownText.contentHeight + 40 * root.u))
+        radius: 10 * root.u; border.width: (active ? 5 : 2) * root.u; border.color: "black"
+        Flickable {
+            id: boxFlick
+            anchors { fill: parent; margins: 20 * root.u }
+            clip: true; contentHeight: shownText.contentHeight
+            interactive: contentHeight > height
+            flickableDirection: Flickable.VerticalFlick; boundsBehavior: Flickable.StopAtBounds
+            TextEdit {
+                id: shownText
+                width: boxFlick.width
+                textFormat: TextEdit.PlainText; readOnly: true; activeFocusOnPress: false; selectByMouse: false
+                wrapMode: TextEdit.Wrap; font.pixelSize: 34 * root.u
+                text: box.value || (box.active ? "" : box.hint)
+                color: box.value ? "black" : "#909090"
+            }
+            // the caret, drawn here: a read-only text shows none of its own
+            Rectangle {
+                id: caretMark
+                visible: box.active
+                readonly property rect r: (shownText.text, shownText.contentWidth, shownText.positionToRectangle(box.at))
+                x: r.x; y: r.y; width: 4 * root.u; height: Math.max(r.height, 34 * root.u); color: "black"
+                onYChanged: box.keepInView()
+            }
+            MouseArea {
+                width: boxFlick.width; height: Math.max(boxFlick.height, shownText.contentHeight)
+                onClicked: (mouse) => { if (!box.active) box.tapped(); else root.caret = shownText.positionAt(mouse.x, mouse.y); }
+            }
+        }
+        function keepInView() {
+            var top = caretMark.y, bottom = caretMark.y + caretMark.height;
+            if (top < boxFlick.contentY) boxFlick.contentY = top;
+            else if (bottom > boxFlick.contentY + boxFlick.height) boxFlick.contentY = Math.min(bottom - boxFlick.height, boxFlick.contentHeight - boxFlick.height);
+        }
+        onActiveChanged: if (active) Qt.callLater(keepInView)
     }
 
     // ---------- header ----------
@@ -1554,6 +1613,7 @@ Rectangle {
         MouseArea { anchors.fill: parent }
         readonly property var r: root.recipe || ({})
         Flickable {
+            id: editFlick
             anchors { top: parent.top; left: parent.left; right: parent.right; bottom: editDone.top; margins: 28 * root.u; topMargin: 32 * root.u }
             contentHeight: editColumn.height; clip: true
             Column {
@@ -1586,10 +1646,14 @@ Rectangle {
                     }
                 }
                 Text { textFormat: Text.PlainText; text: "NOTES"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
-                Field { width: editColumn.width; hint: "Notes"; lines: 3
-                        value: root.recEdit && root.recEdit.field === "notes" ? root.typed : (editSheet.r.notes || "")
-                        active: !!root.recEdit && root.recEdit.field === "notes"
-                        onTapped: root.openTextEdit("notes", "Notes", editSheet.r.notes) }
+                TextBox { id: notesBox; width: editColumn.width; hint: "Notes"; minHeight: 172 * root.u; maxHeight: 392 * root.u
+                          value: root.recEdit && root.recEdit.field === "notes" ? root.typed : (editSheet.r.notes || "")
+                          active: !!root.recEdit && root.recEdit.field === "notes"
+                          onTapped: root.openTextEdit("notes", "Notes", editSheet.r.notes)
+                          // in view above the keyboard while it is edited
+                          onActiveChanged: if (active) Qt.callLater(function () {
+                              editFlick.contentY = Math.max(0, Math.min(notesBox.y - 20 * root.u, editFlick.contentHeight - editFlick.height));
+                          }) }
                 Text { textFormat: Text.PlainText; text: "CATEGORIES"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
                 Flow {
                     width: editColumn.width
@@ -1879,9 +1943,9 @@ Rectangle {
         id: keyboard
         visible: root.typing
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-        // the notes take several lines: the box above the keys grows by two
-        readonly property bool notes: !!root.recEdit && root.recEdit.field === "notes"
-        height: ((root.editing || root.recEdit ? 640 : 532) + (notes ? 88 : 0)) * u   // the edit box row needs the taller one
+        // a recipe's line is edited in a box above the keys; the Edit sheet's fields (notes, times) are edited in place
+        readonly property bool line: !!root.recEdit && (root.recEdit.field === "ingredient" || root.recEdit.field === "step")
+        height: 532 * u + (boxRow.visible ? boxRow.height + 12 * u : 0)
         color: "white"
         readonly property real inner: width - 40 * u
         // a plain layout: the letters, then the figures and signs a recipe or a list uses
@@ -1902,12 +1966,17 @@ Rectangle {
 
             // editing: the item's name, and its quantity in the pantry
             Row {
-                visible: !!root.editing || !!root.recEdit
+                id: boxRow
+                visible: !!root.editing || keyboard.line
                 spacing: 8 * u
-                Field { value: root.typed; active: root.field === "name"; lines: keyboard.notes ? 3 : 1
-                        hint: root.recEdit ? root.recEdit.label : "Name"; onTapped: root.field = "name"
+                Field { visible: !keyboard.line; value: root.typed; active: root.field === "name"
+                        hint: "Name"; onTapped: root.field = "name"
                         width: keyboard.inner - (qtyField.visible ? qtyField.width + 8 * u : 0) }
-                Field { id: qtyField; visible: !!root.editing && root.currentKey === "pantry"; width: 260 * u
+                TextBox { visible: keyboard.line; width: keyboard.inner; value: root.typed; active: true
+                          hint: root.recEdit ? root.recEdit.label : ""
+                          // the whole line in view while there is room: the space above the keys, less a strip of the recipe
+                          maxHeight: root.height - (header.y + header.height) - 532 * root.u - 140 * root.u }
+                Field { id: qtyField; visible: !!root.editing && root.currentKey === "pantry"; width: 260 * u; caretHere: false
                         value: root.typedQty; active: root.field === "qty"; hint: "Quantity"; onTapped: root.field = "qty" }
             }
 
