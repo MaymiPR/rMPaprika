@@ -97,7 +97,8 @@ Rectangle {
     property var scaleOf: ({})                       // each recipe's scale and units while the app is open
     property bool scaleOpen: false                   // the Scale & Convert sheet
     property bool scaleTyping: false                 // the keyboard types a scale
-    property var groc: null                          // the "add to groceries" sheet: {list, lists, items, pick, page}
+    property var groc: null                          // the "add to groceries" sheet: {list, lists, items, pick, page, newList}
+    property bool grocMenu: false                    // the sheet's list of lists is open
     property string grocNote: ""                     // what the last add did, shown under the recipe's buttons
     property var recipe: null                        // the open recipe
     property string recipeTab: "ingredients"         // or "directions"
@@ -437,7 +438,7 @@ Rectangle {
         if (shooter) shotSoon.restart();
     }
     readonly property string screenKey: [currentKey, page, recipe ? recipe.uid : "", recipeTab, recipePage, libView, libPage,
-                                      menuOpen, choosing, typing, !!problem, cookStep, timersOpen, !!offer, !!alerting, scaleOpen, scaleNow.scale, scaleNow.units, editOpen, recEdit ? recEdit.field : "", !!groc, groc ? groc.page + "/" + groc.list : ""].join("|")
+                                      menuOpen, choosing, typing, !!problem, cookStep, timersOpen, !!offer, !!alerting, scaleOpen, scaleNow.scale, scaleNow.units, editOpen, recEdit ? recEdit.field : "", !!groc, groc ? groc.page + "/" + groc.list + (groc.newList ? "/new" : "") : "", grocMenu].join("|")
     onScreenKeyChanged: if (shooter) shotSoon.restart()
     Timer { id: shotSoon; interval: 400; repeat: false; onTriggered: root.shoot() }
     function shoot() {
@@ -540,14 +541,21 @@ Rectangle {
         g.pick[i] = !g.pick[i];
         groc = g;
     }
-    function grocNextList() {
-        if (!groc || groc.lists.length < 2) return;
-        var at = 0;
-        for (var i = 0; i < groc.lists.length; i++) if (groc.lists[i].uid === groc.list) at = i;
-        openGroceries(groc.lists[(at + 1) % groc.lists.length].uid);
+    function grocChoose(uid) { grocMenu = false; if (groc && (uid !== groc.list || groc.newList)) openGroceries(uid); }
+    // a list named after the recipe, made by the server when it is added to; nothing on it yet, so only what the
+    // pantry has or what was crossed off starts unticked
+    function grocChooseNew() {
+        grocMenu = false;
+        if (!groc) return;
+        var g = Object.assign({}, groc);
+        g.newList = true;
+        g.pick = {};
+        for (var i = 0; i < g.items.length; i++) g.pick[g.items[i].i] = !g.items[i].pantry && !crossed(g.items[i].i);
+        groc = g;
     }
     readonly property string grocListName: {
         if (!groc) return "";
+        if (groc.newList) return recipe ? recipe.name : "";
         for (var i = 0; i < groc.lists.length; i++) if (groc.lists[i].uid === groc.list) return groc.lists[i].name;
         return "";
     }
@@ -578,7 +586,9 @@ Rectangle {
         var chosen = [];
         for (var k in groc.pick) if (groc.pick[k]) chosen.push(parseInt(k, 10));
         var sc = scaleOf[recipe.uid] || {};
-        post("/api/recipe/groceries", { uid: recipe.uid, list: groc.list, items: chosen, scale: sc.scale || "1", units: sc.units || "" });
+        var body = { uid: recipe.uid, items: chosen, scale: sc.scale || "1", units: sc.units || "" };
+        if (groc.newList) body.newList = true; else body.list = groc.list;
+        post("/api/recipe/groceries", body);
         grocNote = chosen.length + (chosen.length === 1 ? " item" : " items") + " added to " + grocListName;
         groc = null;
     }
@@ -707,6 +717,7 @@ Rectangle {
     onRecipeChanged: {
         if (!recipe) { scaleOpen = false; editOpen = false; if (recEdit) closeKeyboard(); }
         if (!recipe || (groc && recipe.uid !== groc.uid)) { groc = null; grocNote = ""; }
+        if (!groc) grocMenu = false;
         if (!recipe || (cookStep >= 0 && !(recipe.steps[cookStep] && !recipe.steps[cookStep].heading))) cookStep = -1;
     }
 
@@ -1513,8 +1524,8 @@ Rectangle {
             Row {
                 spacing: 16 * root.u
                 Text { textFormat: Text.PlainText; text: "List:"; font.pixelSize: 30 * root.u; color: "black"; anchors.verticalCenter: parent.verticalCenter }
-                Button { label: root.grocListName + (root.groc && root.groc.lists.length > 1 ? "   (change)" : ""); size: 30
-                         onTapped: root.grocNextList() }
+                Button { id: grocListButton; label: root.grocListName + (root.groc && root.groc.newList ? "  (new list)" : "") + "   \u25BE"; size: 30
+                         onTapped: root.grocMenu = !root.grocMenu }
             }
             Text { textFormat: Text.PlainText; width: grocColumn.width; wrapMode: Text.WordWrap; font.pixelSize: 24 * u; color: "#606060"
                    text: "What the pantry has in stock, or the list has already, starts unticked." }
@@ -1534,7 +1545,7 @@ Rectangle {
                     Text { textFormat: Text.PlainText; visible: modelData.heading === undefined
                            anchors { left: box.right; leftMargin: 24 * root.u; right: parent.right; verticalCenter: parent.verticalCenter }
                            elide: Text.ElideRight; font.pixelSize: 30 * root.u; color: "black"
-                           text: (modelData.line || "") + (modelData.pantry ? "   (in the pantry)" : modelData.onList ? "   (on the list)" : "") }
+                           text: (modelData.line || "") + (modelData.pantry ? "   (in the pantry)" : (modelData.onList && !root.groc.newList) ? "   (on the list)" : "") }
                     MouseArea { anchors.fill: parent; enabled: modelData.heading === undefined; onClicked: root.grocToggle(modelData.i) }
                 }
             }
@@ -1544,9 +1555,30 @@ Rectangle {
             spacing: 16 * root.u
             Pager { current: root.groc ? root.groc.page : 0; count: Math.max(1, Math.ceil(root.grocRows.length / root.grocPer))
                     onTurned: function (to) { var g = Object.assign({}, root.groc); g.page = to; root.groc = g; } }
-            Button { label: "Cancel"; size: 30; onTapped: root.groc = null }
+            Button { label: "Cancel"; size: 30; onTapped: { root.grocMenu = false; root.groc = null; } }
             Button { label: root.grocCount ? "Add " + root.grocCount + (root.grocCount === 1 ? " item" : " items") : "Nothing chosen"
                      strong: root.grocCount > 0; size: 30; onTapped: root.addGroceries() }
+        }
+        // the lists to choose from, under the list's button, and a new one named after the recipe
+        MouseArea { anchors.fill: parent; visible: root.grocMenu; onClicked: root.grocMenu = false }
+        Rectangle {
+            visible: root.grocMenu
+            x: grocColumn.x + grocListButton.parent.x + grocListButton.x
+            y: grocColumn.y + grocListButton.parent.y + grocListButton.y + grocListButton.height + 8 * root.u
+            width: Math.max(grocListButton.width, 560 * root.u)
+            height: grocChoices.height + 16 * root.u
+            color: "white"; border.width: 3 * root.u; border.color: "black"
+            Column {
+                id: grocChoices
+                anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 8 * root.u }
+                Repeater {
+                    model: root.groc ? root.groc.lists : []
+                    MenuRow { label: modelData.name; chosen: !!root.groc && !root.groc.newList && root.groc.list === modelData.uid
+                              onTapped: root.grocChoose(modelData.uid) }
+                }
+                MenuRow { label: "New list: " + (root.recipe ? root.recipe.name : ""); chosen: !!root.groc && !!root.groc.newList
+                          onTapped: root.grocChooseNew() }
+            }
         }
     }
 

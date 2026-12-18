@@ -97,7 +97,8 @@ Each release lists SHA-256 checksums in `SHA256SUMS.txt`, and its files carry Gi
   - each change is saved to Paprika at once;
   - pinned recipes have their own view in the side menu.
 - **Add to groceries** beside it: the recipe's lines by aisle, with what the pantry has in stock or the list has
-  already unticked, onto the list you choose. The lines go on as scaled and converted.
+  already unticked, onto the list you choose from a drop-down, or onto a new list named after the recipe. The lines
+  go on as scaled and converted.
 - **Scale & Convert** above the ingredients: ¼ to 4 times, or a typed scale such as 1.5 or 50%, and the units as
   written, US or metric. The server does the arithmetic; the recipe in Paprika stays as it is.
 - **Cook** with **Start cooking** above the directions: one step at a time, with **Previous** and **Next** and what
