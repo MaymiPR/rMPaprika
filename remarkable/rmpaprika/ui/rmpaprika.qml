@@ -409,9 +409,12 @@ Rectangle {
     Timer { id: forget; interval: 5000; repeat: false
             onTriggered: { root.confirmRemove = false; root.confirmDelete = false; } }
     onCurrentKeyChanged: {
+        // currentKey itself, not recipesMode: a binding on currentKey may not have caught up when this runs, and
+        // then the first tap on Recipes started no load and the library stayed empty
+        var toRecipes = currentKey === "recipes";
         confirmRemove = false; menuOpen = false;
-        if (recipesMode || searching) closeKeyboard();
-        if (recipesMode && !library) loadLibrary();
+        if (toRecipes || searching) closeKeyboard();
+        if (toRecipes && !library) loadLibrary();
     }
     function closeKeyboard() {
         typing = false; typed = ""; typedQty = ""; field = "name"; editing = null
