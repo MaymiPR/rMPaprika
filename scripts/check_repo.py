@@ -23,6 +23,8 @@ in its first 8 KB is binary and skipped. Rules:
     W  trailing whitespace; CRLF line endings
     V  the versions disagree: every file bump_version.py writes holds the same version; or a tag is read or made
        other than as v and the bare version (v1.2.0, v1.2.0-rc.1; the bare form is still read)
+    T  a QML Text element that does not set textFormat: text from Paprika or the server is never read as markup
+       unless the element says so (Text.PlainText, or Text.StyledText for text the app escaped itself)
 
 Licence texts (LICENSE, COPYING, THIRD-PARTY-NOTICES) and CODE_OF_CONDUCT.md are verbatim third-party text: the
 P, Q, E and D rules skip them. --release also requires `## Unreleased` as the first section of CHANGELOG.md, and
@@ -63,6 +65,35 @@ def tracked():
     return sorted(p for p in out.split('\0') if p and os.path.isfile(os.path.join(ROOT, p)))
 
 
+QML_TEXT = re.compile(r'\bText\s*\{')
+
+
+def qml_texts(text):
+    """The line of each Text element whose own block (nested elements left out) sets no textFormat."""
+    out = []
+    for m in QML_TEXT.finditer(text):
+        depth, i, own, quote = 1, m.end(), [], None
+        while i < len(text) and depth:
+            c = text[i]
+            if quote:
+                if c == '\\':
+                    i += 1
+                elif c == quote:
+                    quote = None
+            elif c in '"\'':
+                quote = c
+            elif c == '{':
+                depth += 1
+            elif c == '}':
+                depth -= 1
+            if depth == 1 and not quote:
+                own.append(c)
+            i += 1
+        if not re.search(r'\btextFormat\s*:', ''.join(own)):
+            out.append(text.count('\n', 0, m.start()) + 1)
+    return out
+
+
 def check_file(path, fix, findings):
     full = os.path.join(ROOT, path)
     with open(full, 'rb') as fh:
@@ -83,6 +114,9 @@ def check_file(path, fix, findings):
     def add(n, rule, what):
         findings.append(f'{path}:{n}: {rule}: {what.strip()[:120]}')
 
+    if path.endswith('.qml'):
+        for n in qml_texts(text):
+            add(n, 'T', 'a Text without textFormat')
     for n, line in enumerate(text.split('\n'), start=1):
         if line.endswith('\r'):
             add(n, 'W', 'CRLF line ending')

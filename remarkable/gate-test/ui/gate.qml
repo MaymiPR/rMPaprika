@@ -96,9 +96,10 @@ Rectangle {
         anchors.margins: 40
         spacing: 24
 
-        Text { text: "rMPaprika gate test"; font.pixelSize: 44; font.bold: true; color: "black" }
+        Text { textFormat: Text.PlainText; text: "rMPaprika gate test"; font.pixelSize: 44; font.bold: true; color: "black" }
 
         Text {
+            textFormat: Text.PlainText
             width: parent.width
             text: root.lines.join("\n")
             font.pixelSize: 28
@@ -110,12 +111,12 @@ Rectangle {
             spacing: 24
             Rectangle {
                 width: 240; height: 90; border.width: 3; border.color: "black"; color: "white"
-                Text { anchors.centerIn: parent; text: "Run again"; font.pixelSize: 28; color: "black" }
+                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "Run again"; font.pixelSize: 28; color: "black" }
                 MouseArea { anchors.fill: parent; onClicked: root.run() }
             }
             Rectangle {
                 width: 240; height: 90; border.width: 3; border.color: "black"; color: "white"
-                Text { anchors.centerIn: parent; text: "Close"; font.pixelSize: 28; color: "black" }
+                Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: "Close"; font.pixelSize: 28; color: "black" }
                 MouseArea { anchors.fill: parent; onClicked: root.close() }
             }
         }
