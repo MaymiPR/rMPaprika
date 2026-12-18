@@ -23,8 +23,10 @@ in its first 8 KB is binary and skipped. Rules:
     W  trailing whitespace; CRLF line endings
     V  the versions disagree: every file bump_version.py writes holds the same version; or a tag is read or made
        other than as v and the bare version (v1.2.0, v1.2.0-rc.1; the bare form is still read)
-    T  a QML Text element that does not set textFormat: text from Paprika or the server is never read as markup
-       unless the element says so (Text.PlainText, or Text.StyledText for text the app escaped itself)
+    T  a QML Text, Label, TextEdit or TextArea that does not read its text as plain text: text from Paprika or the
+       server is never read as markup. Its own textFormat (not one in a comment) is Text.PlainText (TextEdit.PlainText),
+       or Text.StyledText with a comment "// escaped by name()" naming the function of the file that escaped the text.
+       The rule checks itself against QML_CASES.
     I  a QML file sets a padding but imports QtQuick older than 2.7, which has none (the reMarkable refuses the file)
 
 Licence texts (LICENSE, COPYING, THIRD-PARTY-NOTICES) and CODE_OF_CONDUCT.md are verbatim third-party text: the
@@ -68,11 +70,44 @@ def tracked():
     return sorted(p for p in out.split('\0') if p and os.path.isfile(os.path.join(ROOT, p)))
 
 
-QML_TEXT = re.compile(r'\bText\s*\{')
+# the elements that show text and read it as markup unless told otherwise; TextInput and TextField show plain text only
+QML_TEXT = re.compile(r'(?<![\w.])(Text|Label|TextEdit|TextArea)\s*\{')
+# StyledText passes only with a comment in the element that names the function escaping its text, which must exist
+ESCAPED = re.compile(r'//\s*escaped by (\w+)\(\)')
 
 
-def qml_texts(text):
-    """The line of each Text element whose own block (nested elements left out) sets no textFormat."""
+def strip_comments(text):
+    """The text with every comment blanked out, strings kept: offsets and line numbers stay as they were."""
+    out, i, quote = list(text), 0, None
+    while i < len(text):
+        c = text[i]
+        if quote:
+            if c == '\\':
+                i += 2
+                continue
+            if c == quote or c == '\n':
+                quote = None
+        elif c in '"\'`':
+            quote = c
+        elif text.startswith('//', i) or text.startswith('/*', i):
+            stop = text.find('\n', i) if text[i + 1] == '/' else text.find('*/', i + 2) + 2
+            stop = len(text) if stop < (2 if text[i + 1] == '*' else 0) else stop
+            for k in range(i, stop):
+                if out[k] != '\n':
+                    out[k] = ' '
+            i = stop
+            continue
+        i += 1
+    return ''.join(out)
+
+
+def qml_texts(raw):
+    """(line, reason) for each text element whose own block (nested elements left out) does not read its text as
+    plain text: textFormat must be Text.PlainText (TextEdit.PlainText for a TextEdit or TextArea), or StyledText with
+    an `// escaped by name()` comment naming a function of the file. Comments do not count as settings."""
+    # comments blanked, and the insides of strings too, so neither is read as an element or a setting
+    text = re.sub(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', lambda q: q.group(0)[0] + ' ' * (len(q.group(0)) - 2) + q.group(0)[-1],
+                  strip_comments(raw))
     out = []
     for m in QML_TEXT.finditer(text):
         depth, i, own, quote = 1, m.end(), [], None
@@ -92,9 +127,38 @@ def qml_texts(text):
             if depth == 1 and not quote:
                 own.append(c)
             i += 1
-        if not re.search(r'\btextFormat\s*:', ''.join(own)):
-            out.append(text.count('\n', 0, m.start()) + 1)
+        line = text.count('\n', 0, m.start()) + 1
+        found = re.findall(r'\btextFormat\s*:\s*([\w.]+)', ''.join(own))
+        if not found:
+            out.append((line, f'a {m.group(1)} without textFormat'))
+        elif any(f.split('.')[-1] == 'StyledText' for f in found):
+            mark = ESCAPED.search(raw[m.start():i])
+            if not mark or not re.search(r'\bfunction\s+' + mark.group(1) + r'\s*\(', text):
+                out.append((line, f'a {m.group(1)} with StyledText and no "// escaped by name()" naming the escaping'))
+        elif any(f.split('.')[-1] != 'PlainText' for f in found):
+            out.append((line, f'a {m.group(1)} with textFormat {found[0]}, not PlainText'))
     return out
+
+
+# (QML, how many findings): the T rule checked against itself
+QML_CASES = [('Text { text: x; textFormat: Text.PlainText }', 0),
+             ('Text { text: x }', 1),
+             ('Text { text: x; textFormat: Text.RichText }', 1),
+             ('Text { text: x; textFormat: Text.AutoText }', 1),
+             ('Text { text: x // textFormat: Text.PlainText\n }', 1),
+             ('Text { text: x /* textFormat: Text.PlainText */ }', 1),
+             ('Label { text: x }', 1),
+             ('TextEdit { text: x; textFormat: TextEdit.PlainText }', 0),
+             ('TextArea { text: x }', 1),
+             ('TextInput { text: x }', 0),
+             ('Text { text: x; textFormat: Text.StyledText }', 1),
+             ('Text { text: esc(x); textFormat: Text.StyledText // escaped by esc()\n }\nfunction esc(t) {}', 0),
+             ('Text { text: x; textFormat: Text.StyledText // escaped by nothing()\n }', 1),
+             ('Item { Text { textFormat: Text.PlainText } }', 0),
+             ('Text { Text { textFormat: Text.PlainText } }', 1),
+             ('Text { text: "Text { x }"; textFormat: Text.PlainText }', 0),
+             ('MyText { text: x }', 0),
+             ('component Field: Rectangle { Text { textFormat: Text.PlainText } }', 0)]
 
 
 def check_file(path, fix, findings):
@@ -118,8 +182,8 @@ def check_file(path, fix, findings):
         findings.append(f'{path}:{n}: {rule}: {what.strip()[:120]}')
 
     if path.endswith('.qml'):
-        for n in qml_texts(text):
-            add(n, 'T', 'a Text without textFormat')
+        for n, why in qml_texts(text):
+            add(n, 'T', why)
     for n, line in enumerate(text.split('\n'), start=1):
         if line.endswith('\r'):
             add(n, 'W', 'CRLF line ending')
@@ -171,6 +235,10 @@ def main():
     for name, bare in TAG_CASES:
         if version_of(name) != bare or (bare and tag_of(name) != 'v' + bare):
             findings.append(f'scripts/bump_version.py: V: {name!r} reads as {version_of(name)!r}, expected {bare!r}')
+    for qml, n in QML_CASES:
+        got = len(qml_texts(qml))
+        if got != n:
+            findings.append(f'scripts/check_repo.py: T: {qml!r} gives {got} finding(s), expected {n}')
     if args.release:
         log = open(os.path.join(ROOT, 'CHANGELOG.md'), encoding='utf-8').read()
         heads = [l for l in log.split('\n') if l.startswith('## ')]
