@@ -91,8 +91,9 @@ Each release lists checksums in `SHA256SUMS.txt` and carries build attestations
   converted.
 - **Scale & Convert** above the ingredients: ¼ to 4 times or a typed scale, and the units as written, US or metric.
   The recipe in Paprika stays as it is.
-- **Start cooking** above the directions shows one step at a time with **Previous** and **Next**. Tap an underlined
-  time to start a timer; timers show at the bottom, tap one to pause or remove it.
+- **Start cooking** above the directions shows one step at a time with **Previous** and **Next**; with a step
+  highlighted it starts there (**Start here** under the step), and a tap on a step while cooking goes to it. Tap an
+  underlined time to start a timer; timers show at the bottom, tap one to pause or remove it.
 - **The gear** opens the settings: ticked items to the bottom, and scrolling instead of pages.
 
 ## Configuration

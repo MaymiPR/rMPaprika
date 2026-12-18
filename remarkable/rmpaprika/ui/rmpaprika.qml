@@ -731,11 +731,15 @@ Rectangle {
         if (recipe) for (var i = 0; i < recipe.steps.length; i++) if (!recipe.steps[i].heading) out.push(i);
         return out;
     }
-    function startCooking() {
+    // cooking starts at the step given, or at the first one
+    function startCooking(at) {
         if (!cookSteps.length) return;
         recipeTab = "directions";
-        cookStep = cookSteps[0];
+        cookStep = (at !== undefined && cookSteps.indexOf(at) >= 0) ? at : cookSteps[0];
     }
+    // the highlighted step, as its number among the steps (1 for the first), or 0 when none is highlighted
+    readonly property int litNumber: recipe && recipe.marks.step !== null && recipe.marks.step !== undefined
+                                     ? cookSteps.indexOf(recipe.marks.step) + 1 : 0
     function cookMove(by) {
         var at = cookSteps.indexOf(cookStep) + by;
         if (at >= 0 && at < cookSteps.length) cookStep = cookSteps[at];
@@ -1367,7 +1371,8 @@ Rectangle {
                         readonly property bool small: modelData.kind === "heading" || modelData.kind === "toggle"
                         width: recipeColumn.width
                         height: modelData.kind === "start" || modelData.kind === "scalebar" ? 120 * root.u
-                              : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0) + (small ? 40 : 28) * root.u
+                              : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0)
+                                + (startHere.visible ? startHere.height + 14 * root.u : 0) + (small ? 40 : 28) * root.u
                         // a highlighted step: a light grey fill with a thick black left edge
                         Rectangle { visible: row.lit; anchors.fill: parent; color: "#e6e6e6"
                                     Rectangle { width: 8 * root.u; height: parent.height; color: "black" } }
@@ -1383,7 +1388,8 @@ Rectangle {
                             onPressAndHold: if (modelData.kind !== "toggle") root.openLineEdit(modelData.kind, modelData.i)
                         }
                         Button { visible: modelData.kind === "start"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                                 label: "Start cooking"; size: 30; onTapped: root.startCooking() }
+                                 label: root.litNumber ? "Start at step " + root.litNumber : "Start cooking"; size: 30
+                                 onTapped: root.startCooking(root.litNumber ? root.recipe.marks.step : undefined) }
                         Row { visible: modelData.kind === "scalebar"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                               spacing: 16 * root.u
                             Button { label: root.scaleLabel; size: 28; onTapped: { root.closeKeyboard(); root.groc = null; root.scaleOpen = true; } }
@@ -1418,6 +1424,10 @@ Rectangle {
                             anchors { left: body.left; right: body.right; top: body.bottom; topMargin: 10 * root.u }
                             text: modelData.uses || ""; wrapMode: Text.Wrap; font.pixelSize: 26 * root.u; color: "#505050"
                         }
+                        // a highlighted step, not cooking yet: cooking can start from it
+                        Button { id: startHere; visible: row.lit && !root.cooking && modelData.kind === "step"
+                                 anchors { left: body.left; top: body.bottom; topMargin: 14 * root.u }
+                                 label: "Start here"; size: 26; onTapped: root.startCooking(modelData.i) }
                     }
                 }
             }
