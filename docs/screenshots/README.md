@@ -6,5 +6,6 @@ one, made for the picture.
 
 | File | Shows |
 |---|---|
+| `hero.png` | A made-up grocery list of eight items in the app on a Paper Pro Move |
 | `remarkable-settings.png` | The app's settings screen |
-| `placeholder.svg` | Stands in, marked as a placeholder, for a screenshot not taken yet: the hero (a grocery list) and a list with items ticked |
+| `placeholder.svg` | Stands in, marked as a placeholder, for a screenshot not taken yet: a list with items ticked |

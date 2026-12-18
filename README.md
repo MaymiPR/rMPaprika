@@ -20,8 +20,8 @@ phone's changes arrive by themselves. An app for AppLoad or the reMarkable's own
 integration of [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs), a server you run yourself.
 
 <p align="center">
-  <img src="docs/screenshots/placeholder.svg" width="60%"
-    alt="Placeholder, not a screenshot yet: a grocery list in the rMPaprika app on the reMarkable">
+  <img src="docs/screenshots/hero.png" width="45%"
+    alt="The rMPaprika app on a reMarkable Paper Pro Move: a made-up grocery list of eight items by aisle, with the box to add an item">
 </p>
 
 This repository holds the app: one QML file and its icons, with no compiled program. The server part lives in
