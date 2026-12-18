@@ -25,6 +25,7 @@ in its first 8 KB is binary and skipped. Rules:
        other than as v and the bare version (v1.2.0, v1.2.0-rc.1; the bare form is still read)
     T  a QML Text element that does not set textFormat: text from Paprika or the server is never read as markup
        unless the element says so (Text.PlainText, or Text.StyledText for text the app escaped itself)
+    I  a QML file sets a padding but imports QtQuick older than 2.7, which has none (the reMarkable refuses the file)
 
 Licence texts (LICENSE, COPYING, THIRD-PARTY-NOTICES) and CODE_OF_CONDUCT.md are verbatim third-party text: the
 P, Q, E and D rules skip them. --release also requires `## Unreleased` as the first section of CHANGELOG.md, and
@@ -53,6 +54,8 @@ OK_EMAIL = re.compile(r'(?i)@users\.noreply\.github\.com$|@example\.(com|org|net
 DASH = re.compile('[–—]')
 D_HEAD = re.compile(r'(?i)^#+\s*(\d{4}-\d{2}-\d{2}\b|.*\b(session|round \d|diary|progress|worklog|log of)\b)')
 D_LINE = re.compile(r'^\d{4}-\d{2}-\d{2}\s*:')
+QT_IMPORT = re.compile(r'^import QtQuick (\d+)\.(\d+)\s*$', re.M)
+PADDING = re.compile(r'\b(?:left|right|top|bottom)?[pP]adding\s*:')
 # a tag or a typed version, and the bare version it names (None: not a version)
 TAG_CASES = [('v1.2.0', '1.2.0'), ('1.2.0', '1.2.0'), ('v1.2.0-rc.1', '1.2.0-rc.1'), ('1.0.0-rc.1', '1.0.0-rc.1'),
              (' v2.10.3 ', '2.10.3'), ('vv1.2.0', None), ('V1.2.0', None), ('v1.2', None), ('release-1.2.0', None),
@@ -147,6 +150,11 @@ def check_file(path, fix, findings):
             add(n, 'D', 'em or en dash: ' + line)
         if markdown and (D_HEAD.match(line) or D_LINE.match(line)):
             add(n, 'D', line)
+    if path.endswith('.qml') and not me:
+        m = QT_IMPORT.search(text)
+        pad = PADDING.search(text)
+        if m and pad and (int(m.group(1)), int(m.group(2))) < (2, 7):
+            add(text.count('\n', 0, pad.start()) + 1, 'I', 'a padding needs QtQuick 2.7 or later: ' + m.group(0))
 
 
 def main():

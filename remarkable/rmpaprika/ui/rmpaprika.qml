@@ -1,18 +1,20 @@
-// rMPaprika: the Paprika pantry and grocery lists on the reMarkable, as an AppLoad app or from the sidebar entry of
-// rmpaprika-sidebar-3.29.qmd.
+// rMPaprika: the Paprika pantry, grocery lists and recipes on the reMarkable, as an AppLoad app or from the sidebar
+// entry of rmpaprika-sidebar-3.29.qmd.
 //
 // The app holds no data and no rules. It draws what the server sends (rmfakecloud-rs, its Paprika integration:
 // GitHub MaymiPR/rmfakecloud-rs)
 // (GET /api/state), sends each change back (POST /api/toggle, /api/move, /api/remove, /api/add,
 // /api/edit, /api/delete) and keeps one request open so that changes made on a phone show up by themselves
-// (long polling: GET /api/state?version=V&wait=25).
+// (long polling: GET /api/state?version=V&wait=25). The recipes are read only: GET /api/recipes (a view, search and
+// sort), /api/recipe/<uid> and /api/photo/<uid>; crossing off and highlighting go to POST /api/recipe/mark and stay
+// on the server.
 //
 // The address and token are read from /home/root/.config/rmpaprika/config.qml (see
 // config.example.qml). The two choices on the settings screen are kept in settings.conf
 // next to it, when the reMarkable's Qt offers a settings store; otherwise they last until the
 // app closes and config.qml decides what it starts with.
 // Made for e-ink: no animations; long lists are split into pages unless scrolling is chosen.
-import QtQuick 2.5
+import QtQuick 2.15
 
 Rectangle {
     id: root
@@ -72,8 +74,31 @@ Rectangle {
     property var store: null                         // keeps the two choices between launches, if available
     property bool confirmRemove: false               // "Remove" was tapped once; a second tap deletes
     property bool checking: false                    // a "check Paprika now" request is on its way
+    property var shooter: null                       // rm-shot's message broker, only when config.qml sets debugShots
+    property bool refused: false                     // the server refused the token: asked again only once a minute
+
+    // the recipes, read only: what the server sends for the chosen view, search and sort
+    property bool hasRecipes: false                  // the server reads recipes (an older one does not)
+    property var recipesVersion: 0                   // moves when the server's recipes change
+    readonly property bool recipesMode: currentKey === "recipes"
+    property var library: null
+    property int libAsked: 0                         // only the answer to the newest question is shown
+    property string libView: "all"                   // all, recent, top, favorites, uncategorized, category:<uid>
+    property string libSort: ""                      // empty: the view's own order
+    property string libQuery: ""
+    property string libCookbook: ""
+    property int libPage: 0
+    property bool menuOpen: false                    // the side menu of views, categories and sort
+    property bool searching: false                   // the keyboard types into the search box
+    property var recipe: null                        // the open recipe
+    property string recipeTab: "ingredients"         // or "directions"
+    property bool showDescription: true
+    property int recipePage: 0
+    property var photos: ({})                        // "uid/size" to a data address
+    property var photoAsked: ({})
 
     readonly property var section: {
+        if (recipesMode) return null;
         for (var i = 0; i < sections.length; i++)
             if (sections[i].key === currentKey) return sections[i];
         return sections.length ? sections[0] : null;
@@ -134,7 +159,18 @@ Rectangle {
         pausedUntil = state.paprika_paused_until || 0;
         var found = false;
         for (var i = 0; i < sections.length; i++) if (sections[i].key === currentKey) found = true;
+        hasRecipes = !!state.recipes;
+        if (recipesMode && hasRecipes) found = true;
         if (!found && sections.length) { currentKey = sections[0].key; page = 0; }
+        if (state.recipes && state.recipes.version !== recipesVersion) {
+            var first = !recipesVersion;
+            recipesVersion = state.recipes.version;
+            if (!first && library) {                 // something changed: read again what is shown
+                photos = ({}); photoAsked = ({});
+                loadLibrary();
+                if (recipe) openRecipe(recipe.uid, true);
+            }
+        }
     }
 
     function call(method, path, body, seconds, done) {
@@ -174,7 +210,7 @@ Rectangle {
     }
 
     function explain(status, data) {
-        if (status === 401) return "The server refused the token. Check config.qml.";
+        if (status === 401) return "This tablet's Paprika link was refused: reinstall from the cloud's page.";
         if (status === 0) return "Cannot reach the server. Trying again...";
         return (data && data.error) ? data.error : "The server answered with error " + status;
     }
@@ -187,18 +223,37 @@ Rectangle {
             if (!alive) return;
             if (status === 200) {
                 offline = false;
+                refused = false;
                 problem = "";
                 if (!outbox.length) take(data);
                 poll();
                 pump();
             } else {
                 if (status === 0) offline = true;
+                // a refused token: config.qml may hold a newer one, so it is read again and tried at once
+                if (status === 401 && reloadConfig()) { poll(); return; }
+                refused = status === 401;
                 problem = explain(status, data);
+                again.interval = refused ? 60000 : 5000;
                 again.start();
             }
         });
     }
     Timer { id: again; interval: 5000; repeat: false; onTriggered: root.poll() }
+    // config.qml read again, past Qt's cache of the file: true when it holds another address or token
+    function reloadConfig() {
+        var component = Qt.createComponent(configPath + "?read=" + Date.now());
+        if (component.status !== Component.Ready) return false;
+        var fresh = component.createObject(root);
+        if (!fresh || !fresh.url || !fresh.token || (fresh.url === config.url && fresh.token === config.token)) {
+            if (fresh) fresh.destroy();
+            return false;
+        }
+        var old = config;
+        config = fresh;
+        old.destroy();
+        return true;
+    }
 
     // Every change goes through the outbox, one at a time and in order. If the server cannot be
     // reached, the change stays there and is sent when the connection is back.
@@ -283,17 +338,23 @@ Rectangle {
     }
     Timer { id: forget; interval: 5000; repeat: false
             onTriggered: { root.confirmRemove = false; root.confirmDelete = false; } }
-    onCurrentKeyChanged: confirmRemove = false
+    onCurrentKeyChanged: {
+        confirmRemove = false; menuOpen = false;
+        if (recipesMode || searching) closeKeyboard();
+        if (recipesMode && !library) loadLibrary();
+    }
     function closeKeyboard() {
         typing = false; typed = ""; typedQty = ""; field = "name"; editing = null
-        shift = false; symbols = false; confirmDelete = false
+        shift = false; symbols = false; confirmDelete = false; searching = false
     }
     function press(ch) {
         if (field === "qty") typedQty += ch; else typed += ch;
         shift = false;
+        if (searching) searchSoon.restart();
     }
     function backspace() {
         if (field === "qty") typedQty = typedQty.slice(0, -1); else typed = typed.slice(0, -1);
+        if (searching) searchSoon.restart();
     }
     function openAdd() {                             // a tap on the add box above the list
         if (typing && !editing) return;
@@ -336,6 +397,145 @@ Rectangle {
         return n ? sec.title + "  " + n : sec.title;
     }
 
+    // ---------- testing: a picture of each screen (debugShots in config.qml) ----------
+    // rm-shot is a xovi extension that saves the screen when asked through xovi's message broker. It is made here
+    // only when asked for, and a reMarkable without it leaves the app as it is.
+    function startShots() {
+        var tries = ["import net.asivery.XoviMessageBroker; XoviMessageBroker {}",
+                     "import net.asivery.XoviMessageBroker 1.0; XoviMessageBroker {}"];
+        for (var i = 0; i < tries.length && !shooter; i++) {
+            try { shooter = Qt.createQmlObject(tries[i], root); } catch (e) { shooter = null; }
+        }
+        console.log("rMPaprika: debugShots " + (shooter ? "on" : "unavailable (no rm-shot broker)"));
+        if (shooter) shotSoon.restart();
+    }
+    readonly property string screenKey: [currentKey, page, recipe ? recipe.uid : "", recipeTab, recipePage, libView, libPage,
+                                      menuOpen, choosing, typing, !!problem].join("|")
+    onScreenKeyChanged: if (shooter) shotSoon.restart()
+    Timer { id: shotSoon; interval: 400; repeat: false; onTriggered: root.shoot() }
+    function shoot() {
+        var said = "";
+        try { said = shooter.sendSimpleSignal("takeScreenshot", "/home/root/screenshots,1200"); } catch (e) { said = String(e); }
+        console.log("rMPaprika: screenshot of " + screenKey + ": " + said);
+    }
+
+    // ---------- the recipes ----------
+    function loadLibrary() {
+        if (!config) return;
+        var asked = ++libAsked;
+        var q = "?view=" + encodeURIComponent(libView) + "&sort=" + encodeURIComponent(libSort)
+              + "&q=" + encodeURIComponent(libQuery) + "&cookbook=" + encodeURIComponent(libCookbook);
+        call("GET", "/api/recipes" + q, null, 20, function (status, data) {
+            if (asked !== libAsked) return;
+            if (status === 200 && data && data.recipes) {
+                library = data;
+                if (libPage >= libPageCount) libPage = libPageCount - 1;
+                fetchPhotos(libShown, "s");
+            } else problem = explain(status, data);
+        });
+    }
+    function fetchPhotos(list, size) {               // the photos of what is on the page, each asked for once
+        var asked = photoAsked;
+        if (Object.keys(asked).length > 120) { photos = ({}); asked = ({}); }
+        for (var i = 0; i < list.length; i++) {
+            if (!list[i].photo) continue;
+            var key = list[i].uid + "/" + size;
+            if (asked[key]) continue;
+            asked[key] = true;
+            (function (key, uid) {
+                call("GET", "/api/photo/" + encodeURIComponent(uid) + "?size=" + size, null, 30, function (status, data) {
+                    if (status !== 200 || !data || !data.data) return;
+                    var copy = Object.assign({}, photos);
+                    copy[key] = data.data;
+                    photos = copy;
+                });
+            })(key, list[i].uid);
+        }
+        photoAsked = asked;
+    }
+    function chooseView(key) { libView = key; libSort = ""; libPage = 0; menuOpen = false; loadLibrary(); }
+    function chooseSort(key) { libSort = key; libPage = 0; menuOpen = false; loadLibrary(); }
+    function chooseCookbook(uid) { libCookbook = uid; libPage = 0; menuOpen = false; loadLibrary(); }
+    function openSearch() { closeKeyboard(); menuOpen = false; searching = true; typed = libQuery; typing = true; }
+    function search() { searchSoon.stop(); if (typed.trim() === libQuery) return; libQuery = typed.trim(); libPage = 0; loadLibrary(); }
+    Timer { id: searchSoon; interval: 700; repeat: false; onTriggered: root.search() }
+    function clearSearch() { typed = ""; search(); }
+    readonly property string effectiveSort: libSort || (libView === "recent" ? "recent" : libView === "top" ? "rating" : "name")
+    readonly property string viewTitle: {
+        var names = { all: "All Recipes", recent: "Most Recent", top: "Top Rated", favorites: "Favorites", uncategorized: "Uncategorized" };
+        if (names[libView]) return names[libView];
+        var cats = library ? library.categories : [];
+        for (var i = 0; i < cats.length; i++) if ("category:" + cats[i].uid === libView) return cats[i].name;
+        return "Recipes";
+    }
+    readonly property var libRecipes: library ? library.recipes : []
+    readonly property int libPerPage: Math.max(2, Math.floor(libList.height / (136 * u)))
+    readonly property int libPageCount: Math.max(1, Math.ceil(libRecipes.length / libPerPage))
+    readonly property var libShown: libRecipes.slice(libPage * libPerPage, (libPage + 1) * libPerPage)
+    onLibShownChanged: if (recipesMode) fetchPhotos(libShown, "s")
+
+    function openRecipe(uid, again) {
+        call("GET", "/api/recipe/" + encodeURIComponent(uid), null, 20, function (status, data) {
+            if (status === 200 && data && data.uid) {
+                if (!again || !recipe || recipe.uid !== data.uid) {
+                    if (again) return;               // another recipe was opened meanwhile
+                    recipeTab = "ingredients"; recipePage = 0;
+                    showDescription = (data.description || "").length < 400;
+                }
+                recipe = data;
+                fetchPhotos([data], "l");
+            } else if (!again) problem = explain(status, data);
+        });
+    }
+    function crossed(i) { return !!recipe && recipe.marks.crossed.indexOf(i) >= 0; }
+    function mark(kind, i) {                         // shown at once; the server keeps it, Paprika never sees it
+        var copy = JSON.parse(JSON.stringify(recipe));
+        if (kind === "ingredient") {
+            var at = copy.marks.crossed.indexOf(i);
+            if (at >= 0) copy.marks.crossed.splice(at, 1); else copy.marks.crossed.push(i);
+        } else copy.marks.step = copy.marks.step === i ? null : i;
+        recipe = copy;
+        var body = { uid: copy.uid };
+        body[kind] = i;
+        call("POST", "/api/recipe/mark", body, 20, function (status, data) {
+            if (status === 200 && data && data.marks) {
+                if (recipe && recipe.uid === body.uid) { var c = JSON.parse(JSON.stringify(recipe)); c.marks = data.marks; recipe = c; }
+            } else { problem = explain(status, data); if (recipe) openRecipe(recipe.uid, true); }
+        });
+    }
+    function esc(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>"); }
+    function stars(n) { var t = ""; for (var i = 0; i < 5; i++) t += i < n ? "\u2605" : "\u2606"; return t; }
+    // the rows of the open tab: ingredients, or the description, the steps, the notes and the nutrition
+    readonly property var recipeRows: {
+        var out = [];
+        if (!recipe) return out;
+        if (recipeTab === "ingredients") {
+            for (var i = 0; i < recipe.ingredients.length; i++) {
+                var g = recipe.ingredients[i];
+                out.push({ kind: g.heading ? "heading" : "ingredient", i: i,
+                           text: g.heading ? esc(g.text.toUpperCase()) : (g.qty ? "<b>" + esc(g.qty) + "</b> " : "") + esc(g.text) });
+            }
+            if (!out.length) out.push({ kind: "note", text: "No ingredients." });
+            return out;
+        }
+        if (recipe.description) {
+            out.push({ kind: "toggle", text: (showDescription ? "\u25BE " : "\u25B8 ") + "DESCRIPTION" });
+            if (showDescription) out.push({ kind: "para", text: esc(recipe.description) });
+        }
+        if (recipe.steps.length) out.push({ kind: "heading", text: "DIRECTIONS" });
+        var n = 0;
+        for (var j = 0; j < recipe.steps.length; j++) {
+            var st = recipe.steps[j];
+            if (st.heading) out.push({ kind: "heading", text: esc(st.text.toUpperCase()) });
+            else out.push({ kind: "step", i: j, n: ++n, text: esc(st.text) });
+        }
+        if (!recipe.steps.length) out.push({ kind: "note", text: "No directions." });
+        if (recipe.notes) { out.push({ kind: "heading", text: "NOTES" }); out.push({ kind: "para", text: esc(recipe.notes) }); }
+        if (recipe.nutrition) { out.push({ kind: "heading", text: "NUTRITION" }); out.push({ kind: "para", text: esc(recipe.nutrition) }); }
+        return out;
+    }
+    onRecipeTabChanged: recipePage = 0
+
     Component.onCompleted: {
         var component = Qt.createComponent(configPath);
         if (component.status !== Component.Ready) {
@@ -347,6 +547,7 @@ Rectangle {
         tickedLast = config.tickedLast === true;
         scrolling = config.scrolling === true;
         openStore();
+        if (config.debugShots === true) startShots();
         poll();
         checkNow();
     }
@@ -445,6 +646,8 @@ Rectangle {
         Row {
             id: tabRow
             spacing: 14 * u
+            Button { visible: root.hasRecipes; label: "Recipes"; strong: root.recipesMode; size: 30
+                     onTapped: { root.recipe = null; root.currentKey = "recipes"; } }
             Repeater {
                 model: root.sections
                 Button { label: root.tabLabel(modelData); strong: modelData.key === root.currentKey; size: 30
@@ -469,6 +672,7 @@ Rectangle {
     // ---------- move and remove: always in the same place, so the list never jumps ----------
     Item {
         id: actions
+        visible: !root.recipesMode
         anchors { top: adder.bottom; left: parent.left; right: parent.right; margins: 28 * u
                   topMargin: (adder.visible ? 16 : 0) * u }
         height: 88 * u
@@ -495,6 +699,7 @@ Rectangle {
     // ---------- the list, one page at a time ----------
     Item {
         id: listArea
+        visible: !root.recipesMode
         anchors { top: actions.bottom; bottom: footer.top; left: parent.left; right: parent.right
                   leftMargin: 28 * u; rightMargin: 28 * u; topMargin: 8 * u }
         Text { textFormat: Text.PlainText; visible: root.rows.length === 0 && root.sections.length > 0; anchors.centerIn: parent
@@ -557,7 +762,7 @@ Rectangle {
         id: footer
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u }
         height: 96 * u
-        visible: !root.typing
+        visible: !root.typing && !root.recipesMode
         Row {
             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
             spacing: 14 * u
@@ -568,6 +773,315 @@ Rectangle {
                    font.pixelSize: 30 * u; color: "black" }
             Button { label: ">"; size: 34; width: 100 * root.u; opacity: root.page < root.pageCount - 1 ? 1 : 0.3
                      onTapped: if (root.page < root.pageCount - 1) root.page += 1 }
+        }
+    }
+
+    // a page turner: "<", "2 / 5", ">"
+    component Pager: Row {
+        id: pager
+        property int current: 0
+        property int count: 1
+        signal turned(int to)
+        spacing: 14 * root.u
+        visible: count > 1
+        Button { label: "<"; size: 34; width: 100 * root.u; opacity: pager.current > 0 ? 1 : 0.3
+                 onTapped: if (pager.current > 0) pager.turned(pager.current - 1) }
+        Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: (pager.current + 1) + " / " + pager.count
+               font.pixelSize: 30 * root.u; color: "black" }
+        Button { label: ">"; size: 34; width: 100 * root.u; opacity: pager.current < pager.count - 1 ? 1 : 0.3
+                 onTapped: if (pager.current < pager.count - 1) pager.turned(pager.current + 1) }
+    }
+
+    // a recipe's photo, or a grey square when it has none
+    component Photo: Rectangle {
+        id: photoBox
+        property string uid: ""
+        property string size: "s"
+        readonly property string picture: root.photos[uid + "/" + size] || ""
+        color: "#e4e4e4"; radius: 8 * root.u
+        Image { anchors.fill: parent; source: photoBox.picture; visible: !!photoBox.picture
+                fillMode: Image.PreserveAspectCrop; clip: true; smooth: true }
+    }
+
+    // ---------- the recipes: the library ----------
+    Item {
+        id: libraryView
+        visible: root.recipesMode
+        anchors { top: rule.bottom; bottom: parent.bottom; left: parent.left; right: parent.right
+                  leftMargin: 28 * u; rightMargin: 28 * u }
+
+        // the menu button, the view with its count, the search box
+        Item {
+            id: libTop
+            anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 16 * u }
+            height: 96 * u
+            Rectangle {
+                id: menuButton
+                width: 96 * u; height: 96 * u; radius: 10 * u
+                border.width: 3 * u; border.color: "black"; color: root.menuOpen ? "#d0d0d0" : "white"
+                Column { anchors.centerIn: parent; spacing: 10 * root.u
+                         Repeater { model: 3; Rectangle { width: 44 * root.u; height: 5 * root.u; color: "black" } } }
+                MouseArea { anchors.fill: parent; onClicked: { root.closeKeyboard(); root.menuOpen = !root.menuOpen; } }
+            }
+            Text { textFormat: Text.PlainText; id: viewName; anchors { left: menuButton.right; leftMargin: 20 * u; verticalCenter: parent.verticalCenter }
+                   width: Math.min(implicitWidth, parent.width * 0.42); elide: Text.ElideRight
+                   text: root.viewTitle; font.pixelSize: 36 * u; font.bold: true; color: "black" }
+            Text { textFormat: Text.PlainText; id: viewCount; anchors { left: viewName.right; leftMargin: 12 * u; verticalCenter: parent.verticalCenter }
+                   text: root.library ? root.library.count : ""; font.pixelSize: 30 * u; color: "#707070" }
+            Field { anchors { left: viewCount.right; leftMargin: 20 * u; right: parent.right; verticalCenter: parent.verticalCenter }
+                    value: root.searching ? root.typed : root.libQuery; active: root.searching; hint: "Search"
+                    onTapped: root.openSearch() }
+        }
+
+        // the recipes on this page
+        Item {
+            id: libList
+            anchors { top: libTop.bottom; topMargin: 16 * u; left: parent.left; right: parent.right
+                      bottom: libFooter.top; bottomMargin: root.typing ? keyboard.height - libFooter.height - 28 * u : 0 }
+            Rectangle { anchors { top: parent.top; left: parent.left; right: parent.right } height: 2 * u; color: "black" }
+            Text { textFormat: Text.PlainText
+                visible: root.libRecipes.length === 0
+                anchors.centerIn: parent; width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
+                font.pixelSize: 32 * u; color: "black"
+                text: !root.library ? "Loading the recipes..."
+                    : root.libQuery ? "No recipe matches \"" + root.libQuery + "\"."
+                    : root.library.reading ? "Reading the recipes from Paprika..."
+                    : root.library.error ? "The recipes could not be read: " + root.library.error
+                    : "No recipes here."
+            }
+            Column {
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                Repeater {
+                    model: root.libShown
+                    Item {
+                        width: libList.width; height: 136 * root.u
+                        Photo { id: thumb; uid: modelData.uid; size: "s"
+                                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                                width: 112 * root.u; height: 112 * root.u }
+                        Column {
+                            anchors { left: thumb.right; leftMargin: 24 * root.u; right: parent.right; verticalCenter: parent.verticalCenter }
+                            spacing: 6 * root.u
+                            Text { textFormat: Text.PlainText; width: parent.width; text: modelData.name; font.pixelSize: 32 * root.u; font.bold: true
+                                   color: "black"; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap }
+                            Text { textFormat: Text.PlainText; width: parent.width; elide: Text.ElideRight; font.pixelSize: 24 * root.u; color: "#606060"
+                                   text: (modelData.rating ? root.stars(modelData.rating) + "   " : "") + modelData.category }
+                        }
+                        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                    height: 1 * root.u; color: "#b0b0b0" }
+                        MouseArea { anchors.fill: parent; onClicked: { root.closeKeyboard(); root.openRecipe(modelData.uid); } }
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: libFooter
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; bottomMargin: 28 * u }
+            height: 96 * u
+            visible: !root.typing
+            Pager { anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    current: root.libPage; count: root.libPageCount; onTurned: (to) => root.libPage = to }
+            Button { visible: !!root.libQuery; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                     label: "Clear search"; size: 26; onTapped: { root.typed = ""; root.libQuery = ""; root.libPage = 0; root.loadLibrary(); } }
+        }
+    }
+
+    // ---------- the recipes: the side menu of views, categories, cookbooks and sort ----------
+    component MenuRow: Item {
+        id: menuRow
+        property string label: ""
+        property bool chosen: false
+        property int depth: 0
+        signal tapped
+        width: parent ? parent.width : 0; height: visible ? 88 * root.u : 0
+        Rectangle { visible: menuRow.chosen; width: 8 * root.u; height: parent.height - 20 * root.u
+                    anchors.verticalCenter: parent.verticalCenter; color: "black" }
+        Text { textFormat: Text.PlainText; anchors { left: parent.left; leftMargin: (28 + 36 * menuRow.depth) * root.u; right: parent.right; verticalCenter: parent.verticalCenter }
+               text: menuRow.label; elide: Text.ElideRight; font.pixelSize: 32 * root.u; font.bold: menuRow.chosen; color: "black" }
+        MouseArea { anchors.fill: parent; onClicked: menuRow.tapped() }
+    }
+    component MenuLabel: Text { textFormat: Text.PlainText
+        width: parent ? parent.width : 0; height: visible ? 72 * root.u : 0; verticalAlignment: Text.AlignBottom
+        leftPadding: 28 * root.u; bottomPadding: 10 * root.u
+        font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060"
+    }
+    Item {
+        id: sideMenu
+        visible: root.recipesMode && root.menuOpen
+        anchors { top: rule.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        property int menuPage: 0
+        onVisibleChanged: menuPage = 0
+        MouseArea { anchors.fill: parent; onClicked: root.menuOpen = false }   // a tap beside the menu closes it
+        Rectangle {
+            id: menuPanel
+            anchors { top: parent.top; bottom: parent.bottom; left: parent.left }
+            width: 640 * u; color: "white"
+            MouseArea { anchors.fill: parent }
+            Rectangle { anchors { top: parent.top; bottom: parent.bottom; right: parent.right } width: 3 * u; color: "black" }
+            Flickable {
+                id: menuFlick
+                anchors { top: parent.top; left: parent.left; right: parent.right; bottom: menuPager.top; rightMargin: 3 * u; topMargin: 8 * u }
+                clip: true; interactive: false; contentHeight: menuColumn.height
+                readonly property real step: Math.max(1, height - 88 * root.u)
+                readonly property int pageCount: contentHeight <= height ? 1 : Math.ceil((contentHeight - height) / step) + 1
+                contentY: Math.max(0, Math.min(sideMenu.menuPage * step, contentHeight - height))
+                Column {
+                    id: menuColumn
+                    width: menuFlick.width
+                    Repeater {
+                        model: [["all", "All Recipes"], ["recent", "Most Recent"], ["top", "Top Rated"],
+                                ["favorites", "Favorites"], ["uncategorized", "Uncategorized"]]
+                        MenuRow { label: modelData[1]; chosen: root.libView === modelData[0]; onTapped: root.chooseView(modelData[0]) }
+                    }
+                    MenuLabel { visible: !!root.library && root.library.categories.length > 0; text: "CATEGORIES" }
+                    Repeater {
+                        model: root.library ? root.library.categories : []
+                        MenuRow { label: modelData.name; depth: modelData.depth; chosen: root.libView === "category:" + modelData.uid
+                                  onTapped: root.chooseView("category:" + modelData.uid) }
+                    }
+                    MenuLabel { visible: !!root.library && root.library.cookbooks.length > 1; text: "COOKBOOKS" }
+                    MenuRow { visible: !!root.library && root.library.cookbooks.length > 1; label: "All cookbooks"
+                              chosen: root.libCookbook === ""; onTapped: root.chooseCookbook("") }
+                    Repeater {
+                        model: (root.library && root.library.cookbooks.length > 1) ? root.library.cookbooks : []
+                        MenuRow { label: modelData.name; chosen: root.libCookbook === modelData.uid; onTapped: root.chooseCookbook(modelData.uid) }
+                    }
+                    MenuLabel { text: "SORT BY" }
+                    Repeater {
+                        model: [["name", "Name"], ["rating", "Rating"], ["recent", "Newest"], ["total", "Total time"]]
+                        MenuRow { label: modelData[1]; chosen: root.effectiveSort === modelData[0]; onTapped: root.chooseSort(modelData[0]) }
+                    }
+                }
+            }
+            Pager { id: menuPager; anchors { bottom: parent.bottom; left: parent.left; margins: 28 * u }
+                    height: visible ? 88 * u : 0
+                    current: sideMenu.menuPage; count: menuFlick.pageCount; onTurned: (to) => sideMenu.menuPage = to }
+        }
+    }
+
+    // ---------- the recipes: one recipe ----------
+    Rectangle {
+        id: recipeView
+        visible: !!root.recipe
+        anchors { top: header.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        color: "white"
+        MouseArea { anchors.fill: parent }           // taps do not reach the library underneath
+        Rectangle { anchors { top: parent.top; left: parent.left; right: parent.right } height: 3 * u; color: "black" }
+        readonly property var r: root.recipe || ({})
+
+        Button { id: back; anchors { top: parent.top; left: parent.left; margins: 28 * u; topMargin: 20 * u }
+                 label: "< Recipes"; size: 28; onTapped: root.recipe = null }
+
+        // the photo left; the name, stars and source right; then the cookbook and category, and the times
+        Item {
+            id: recipeHead
+            anchors { top: back.bottom; left: parent.left; right: parent.right; margins: 28 * u; topMargin: 20 * u }
+            height: Math.max(bigPhoto.visible ? bigPhoto.height : 0, headText.height)
+            Photo { id: bigPhoto; visible: !!recipeView.r.photo; uid: recipeView.r.uid || ""; size: "l"
+                    width: 280 * u; height: 280 * u }
+            Column {
+                id: headText
+                anchors { left: bigPhoto.visible ? bigPhoto.right : parent.left; leftMargin: bigPhoto.visible ? 28 * u : 0; right: parent.right }
+                spacing: 10 * u
+                Text { textFormat: Text.PlainText; width: parent.width; text: recipeView.r.name || ""; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+                       font.pixelSize: 40 * u; font.bold: true; color: "black" }
+                Text { textFormat: Text.PlainText; visible: !!recipeView.r.rating; text: root.stars(recipeView.r.rating || 0); font.pixelSize: 32 * u; color: "black" }
+                Text { textFormat: Text.PlainText; visible: !!recipeView.r.source; width: parent.width; elide: Text.ElideRight
+                       text: recipeView.r.source || ""; font.pixelSize: 26 * u; color: "#606060" }
+                Text { textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 26 * u; color: "#606060"
+                       text: (recipeView.r.cookbook || "") + " > " + (recipeView.r.categories || []).join(", ") }
+                Text { textFormat: Text.PlainText
+                    width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 26 * u; color: "black"
+                    readonly property var parts: {
+                        var p = [], r = recipeView.r;
+                        if (r.prep) p.push("Prep " + r.prep);
+                        if (r.cook) p.push("Cook " + r.cook);
+                        if (r.total) p.push("Total " + r.total);
+                        if (r.servings) p.push("Serves " + r.servings);
+                        return p;
+                    }
+                    visible: parts.length > 0; text: parts.join("    ")
+                }
+            }
+        }
+
+        // Ingredients | Directions
+        Row {
+            id: recipeTabs
+            anchors { top: recipeHead.bottom; left: parent.left; right: parent.right; margins: 28 * u; topMargin: 24 * u }
+            spacing: 14 * u
+            Button { label: "Ingredients"; strong: root.recipeTab === "ingredients"; width: (recipeTabs.width - 14 * root.u) / 2
+                     onTapped: root.recipeTab = "ingredients" }
+            Button { label: "Directions"; strong: root.recipeTab === "directions"; width: (recipeTabs.width - 14 * root.u) / 2
+                     onTapped: root.recipeTab = "directions" }
+        }
+
+        // the tab's rows, a page at a time (or scrolling, as the settings choose)
+        Flickable {
+            id: recipeBody
+            anchors { top: recipeTabs.bottom; topMargin: 16 * u; left: parent.left; right: parent.right
+                      leftMargin: 28 * u; rightMargin: 28 * u; bottom: recipeFooter.top }
+            clip: true; interactive: root.scrolling
+            contentHeight: recipeColumn.height
+            flickableDirection: Flickable.VerticalFlick; boundsBehavior: Flickable.StopAtBounds
+            readonly property real step: Math.max(1, height - 64 * root.u)
+            readonly property int pageCount: contentHeight <= height ? 1 : Math.ceil((contentHeight - height) / step) + 1
+            Binding { target: recipeBody; property: "contentY"; when: !root.scrolling
+                      value: Math.max(0, Math.min(root.recipePage * recipeBody.step, recipeBody.contentHeight - recipeBody.height)) }
+            onPageCountChanged: if (root.recipePage >= pageCount) root.recipePage = pageCount - 1
+            Column {
+                id: recipeColumn
+                width: recipeBody.width
+                Repeater {
+                    model: root.recipeRows
+                    Item {
+                        id: row
+                        readonly property bool lit: modelData.kind === "step" && !!root.recipe && root.recipe.marks.step === modelData.i
+                        readonly property bool struck: modelData.kind === "ingredient" && root.crossed(modelData.i)
+                        readonly property bool small: modelData.kind === "heading" || modelData.kind === "toggle"
+                        width: recipeColumn.width
+                        height: body.implicitHeight + (small ? 40 : 28) * root.u
+                        // a highlighted step: a light grey fill with a thick black left edge
+                        Rectangle { visible: row.lit; anchors.fill: parent; color: "#e6e6e6"
+                                    Rectangle { width: 8 * root.u; height: parent.height; color: "black" } }
+                        Text { textFormat: Text.PlainText; visible: modelData.kind === "step"
+                               anchors { left: parent.left; leftMargin: 20 * root.u; top: body.top }
+                               text: modelData.n || ""; font.pixelSize: 32 * root.u; font.bold: true; color: "black" }
+                        Text {
+                            id: body
+                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                                      leftMargin: (modelData.kind === "step" ? 76 : modelData.kind === "ingredient" ? 8 : 0) * root.u
+                                      rightMargin: 12 * root.u; bottomMargin: 14 * root.u }
+                            text: modelData.text; textFormat: Text.StyledText; wrapMode: Text.Wrap
+                            font.pixelSize: (row.small ? 24 : 32) * root.u
+                            font.bold: row.small
+                            font.letterSpacing: (row.small ? 2 : 0) * root.u
+                            font.strikeout: row.struck
+                            color: row.struck || modelData.kind === "note" ? "#808080" : "black"
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: modelData.kind === "ingredient" || modelData.kind === "step" || modelData.kind === "toggle"
+                            onClicked: {
+                                if (modelData.kind === "toggle") root.showDescription = !root.showDescription;
+                                else root.mark(modelData.kind, modelData.i);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: recipeFooter
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u }
+            height: 96 * u
+            Pager { visible: !root.scrolling && recipeBody.pageCount > 1
+                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    current: root.recipePage; count: recipeBody.pageCount; onTurned: (to) => root.recipePage = to }
+            Text { textFormat: Text.PlainText; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                   text: root.recipeTab === "ingredients" ? "Tap an ingredient to cross it off" : "Tap a step to highlight it"
+                   font.pixelSize: 24 * u; color: "#909090" }
         }
     }
 
@@ -650,14 +1164,15 @@ Rectangle {
             // bottom row
             Row {
                 spacing: 8 * root.u
-                Button { label: root.editing ? "Cancel" : "Done"; size: 28; width: (root.editing ? 220 : 300) * root.u
-                         onTapped: root.closeKeyboard() }
+                Button { label: root.editing ? "Cancel" : root.searching ? "Clear" : "Done"; size: 28
+                         width: (root.editing ? 220 : 300) * root.u
+                         onTapped: root.searching ? root.clearSearch() : root.closeKeyboard() }
                 Button { visible: !!root.editing; size: 28; width: 330 * root.u; strong: root.confirmDelete
                          label: root.confirmDelete ? "Tap again to delete" : "Delete item"; onTapped: root.deleteEdited() }
                 Button { size: 28; strong: !root.confirmDelete
                          width: keyboard.inner - (root.editing ? 566 : 308) * root.u
-                         label: root.editing ? "Save" : "Add to " + (root.section ? root.section.title : "list")
-                         onTapped: root.editing ? root.saveEdit() : root.addTyped() }
+                         label: root.editing ? "Save" : root.searching ? "Search" : "Add to " + (root.section ? root.section.title : "list")
+                         onTapped: root.editing ? root.saveEdit() : root.searching ? (root.search(), root.closeKeyboard()) : root.addTyped() }
             }
         }
     }

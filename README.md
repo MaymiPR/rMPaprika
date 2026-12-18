@@ -49,6 +49,9 @@ maintainer's own devices before it is published; the [compatibility table](#comp
   the groceries, or the bought ones to the pantry, with one tap.
 - **Add to a grocery list or the pantry.** The box above the list takes one item after another, each filed under
   its aisle.
+- **Recipes to cook from.** The recipe library with its views, categories, search and sort, and each recipe with
+  its ingredients and directions. Cross off ingredients and highlight the step you are on. The recipes are read
+  only.
 - **Changes arrive by themselves.** An edit on your phone shows on the reMarkable without a tap, and the other way
   round.
 - **Gentle on Paprika.** The server asks Paprika often only while the app is open, and slows down when Paprika asks
@@ -85,6 +88,9 @@ Each release lists SHA-256 checksums in `SHA256SUMS.txt`, and its files carry Gi
 - **Add** with the **+ Add item** box above the pantry or a grocery list: type the item and tap **Add to ...**. The
   box stays open for the next item; **Done** closes it.
 - **Hold** an item to rename it, change its quantity or delete it.
+- **Recipes** is the first tab. The menu button opens the views, the categories and the sort; the box beside the
+  view's name searches. Tap a recipe to open it, then **Ingredients** or **Directions**. A tap crosses an ingredient
+  off or highlights a step, and the reMarkable keeps it for the next time.
 - **Settings** (the gear): ticked items last, and scrolling instead of pages.
 
 | Ticking and moving | Settings |
