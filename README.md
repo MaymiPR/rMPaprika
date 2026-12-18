@@ -91,6 +91,8 @@ Each release lists SHA-256 checksums in `SHA256SUMS.txt`, and its files carry Gi
 - **Recipes** is the first tab. The menu button opens the views, the categories and the sort; the box beside the
   view's name searches. Tap a recipe to open it, then **Ingredients** or **Directions**. A tap crosses an ingredient
   off or highlights a step, and the reMarkable keeps it for the next time.
+- **Scale & Convert** above the ingredients: ¼ to 4 times, or a typed scale such as 1.5 or 50%, and the units as
+  written, US or metric. The server does the arithmetic; the recipe in Paprika stays as it is.
 - **Cook** with **Start cooking** above the directions: one step at a time, with **Previous** and **Next** and what
   the step uses. A time in a step ("12 minutes") is underlined; tap it to start a timer. Timers show at the bottom;
   tap them to pause or remove one. When one ends, the screen turns black and white three times and shows a card
