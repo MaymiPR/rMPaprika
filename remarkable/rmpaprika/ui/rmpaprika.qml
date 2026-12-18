@@ -134,7 +134,9 @@ Rectangle {
     property int flashes: 0
     property real clock: Date.now()                  // moves only when a timer's text must change
     readonly property bool cooking: cookStep >= 0 && !!recipe
-    readonly property real stripH: (hasTimers && timers.length && !typing && !timersOpen) ? 92 * u : 0
+    // the timers strip has its own row at the bottom whenever the server keeps timers, so nothing above it moves when a
+    // timer starts or ends
+    readonly property real stripH: (hasTimers && !typing && !timersOpen) ? 92 * u : 0
 
     readonly property var section: {
         if (recipesMode) return null;
@@ -942,11 +944,32 @@ Rectangle {
     }
     property var awakeHold: null
     onTimingChanged: holdAwake(timing)
+    // xochitl's power state, by the names it may have in the app's context; each is tried and the one found is logged
+    function powerStateOf() {
+        var names = ["batteryManager.powerState", "BatteryManager.powerState", "powerManager.powerState",
+                     "PowerManager.powerState", "powerState", "PowerState"];
+        for (var i = 0; i < names.length; i++) {
+            try {
+                var o = Qt.createQmlObject("import QtQuick; import xofm.libs.batterymanager; QtObject { property var v: " + names[i] + " }",
+                                           root, "powerStateProbe");
+                var v = o.v;
+                o.destroy();
+                if (v) { console.log("rMPaprika: power state found as " + names[i]); return v; }
+                console.log("rMPaprika: power state not at " + names[i] + " (" + v + ")");
+            } catch (e) {
+                console.log("rMPaprika: power state not at " + names[i]);
+            }
+        }
+        return null;
+    }
     function holdAwake(on) {
         if (on && !awakeHold && alive) {
             try {
                 awakeHold = Qt.createQmlObject("import xofm.libs.batterymanager; SlumberInhibit { name: \"rMPaprika timer\" }",
                                                root, "awakeHold");
+                // the hold counts only once it is given xochitl's power state, which registers it
+                var ps = powerStateOf();
+                if (ps) { try { awakeHold.powerState = ps; } catch (e2) { console.log("rMPaprika: power state not taken: " + e2); } }
                 console.log("rMPaprika: awake hold on, canSuspend " + awakeHold.canSuspend + ", powerState " + awakeHold.powerState);
             } catch (e) {
                 awakeHold = null;
@@ -1832,7 +1855,7 @@ Rectangle {
     // ---------- timers: the strip at the bottom, the sheet of all of them, the card of a duration, the alert ----------
     Item {
         id: strip
-        visible: root.stripH > 0
+        visible: root.stripH > 0 && root.timers.length > 0
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 16 * u }
         height: 76 * u
         Text { textFormat: Text.PlainText; visible: !!root.awakeHold
