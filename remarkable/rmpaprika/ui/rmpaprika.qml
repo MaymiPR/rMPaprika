@@ -379,6 +379,15 @@ Rectangle {
         shift = false;
         if (searching) searchSoon.restart();
     }
+    // Enter: a new line in the notes; elsewhere what the keyboard's main button does
+    function enter() {
+        if (recEdit && recEdit.field === "notes") { press("\n"); return; }
+        if (recEdit) saveRecEdit();
+        else if (editing) saveEdit();
+        else if (scaleTyping) applyTypedScale();
+        else if (searching) { search(); closeKeyboard(); }
+        else addTyped();
+    }
     function backspace() {
         if (field === "qty") typedQty = typedQty.slice(0, -1); else typed = typed.slice(0, -1);
         if (searching) searchSoon.restart();
@@ -612,7 +621,7 @@ Rectangle {
     }
     function openTextEdit(field, label, now) {       // notes and times, from the Edit sheet
         closeKeyboard();
-        recEdit = { field: field, label: label };
+        recEdit = { field: field, label: label, was: now || "" };
         typed = now || ""; typing = true;
     }
     function saveRecEdit() {
@@ -902,7 +911,7 @@ Rectangle {
         height: 96 * root.u; radius: 10 * root.u
         border.width: (active ? 5 : 2) * root.u; border.color: "black"
         Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
-               text: fieldBox.value ? fieldBox.value + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
+               text: fieldBox.value ? fieldBox.value.replace(/\n/g, " \u00B6 ") + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
                font.pixelSize: 34 * root.u; elide: Text.ElideLeft
                color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
         MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
@@ -1494,8 +1503,14 @@ Rectangle {
                        text: "To change one ingredient line or step, hold it in the recipe." }
             }
         }
-        Button { id: editDone; anchors { right: parent.right; bottom: parent.bottom; margins: 28 * root.u; bottomMargin: 36 * root.u + root.stripH }
-                 label: "Done"; strong: true; size: 30; onTapped: { root.closeKeyboard(); root.editOpen = false; } }
+        // above the keyboard while it is open; what was typed is saved, not lost
+        Button { id: editDone; anchors { right: parent.right; bottom: parent.bottom; margins: 28 * root.u
+                                         bottomMargin: root.typing ? keyboard.height + 16 * root.u : 36 * root.u + root.stripH }
+                 label: "Done"; strong: true; size: 30
+                 onTapped: {
+                     if (root.recEdit && root.typed.trim() !== String(root.recEdit.was || "").trim()) root.saveRecEdit();
+                     root.closeKeyboard(); root.editOpen = false;
+                 } }
     }
 
     // ---------- add to groceries: a sheet over the recipe ----------
@@ -1744,12 +1759,13 @@ Rectangle {
         height: (root.editing ? 640 : 532) * u
         color: "white"
         readonly property real inner: width - 40 * u
+        // a plain layout: the letters, then the figures and signs a recipe or a list uses
         readonly property var letters: [["q","w","e","r","t","y","u","i","o","p"],
-                                        ["a","s","d","f","g","h","j","k","l","ñ"],
-                                        ["z","x","c","v","b","n","m","á","é","í"]]
+                                        ["a","s","d","f","g","h","j","k","l","'"],
+                                        ["z","x","c","v","b","n","m",",",".","-"]]
         readonly property var others:  [["1","2","3","4","5","6","7","8","9","0"],
-                                        ["ó","ú","ü","-","/","&","(",")","%","'"],
-                                        [".",",",":","½","¼","¾","+","#","!","?"]]
+                                        ["-","/","&","(",")","%","'","\"","@","*"],
+                                        [".",",",":",";","½","¼","¾","+","!","?"]]
         readonly property var layout: root.symbols ? others : letters
         // a second button in the bottom row: Delete item, or Remove line for a recipe's line
         readonly property bool wide: !!root.editing || (!!root.recEdit && (root.recEdit.field === "ingredient" || root.recEdit.field === "step"))
@@ -1788,7 +1804,8 @@ Rectangle {
                 spacing: 8 * root.u
                 Button { label: "Shift"; size: 26; strong: root.shift; width: 150 * root.u; onTapped: root.shift = !root.shift }
                 Button { label: root.symbols ? "abc" : "123"; size: 26; width: 120 * root.u; onTapped: root.symbols = !root.symbols }
-                Button { label: "space"; size: 26; width: keyboard.inner - 464 * root.u; onTapped: root.press(" ") }
+                Button { label: "space"; size: 26; width: keyboard.inner - 622 * root.u; onTapped: root.press(" ") }
+                Button { label: "Enter"; size: 26; width: 150 * root.u; onTapped: root.enter() }
                 Button { label: "Backspace"; size: 24; width: 170 * root.u; onTapped: root.backspace() }
             }
 
