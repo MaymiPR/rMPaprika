@@ -907,12 +907,17 @@ Rectangle {
         property string value: ""
         property string hint: ""
         property bool active: false
+        // more than one line (the notes): line breaks show as they are, and the end of the text stays in view
+        property int lines: 1
         signal tapped
-        height: 96 * root.u; radius: 10 * root.u
+        height: (lines > 1 ? 40 + 44 * lines : 96) * root.u; radius: 10 * root.u
         border.width: (active ? 5 : 2) * root.u; border.color: "black"
-        Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
-               text: fieldBox.value ? fieldBox.value.replace(/\n/g, " \u00B6 ") + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
-               font.pixelSize: 34 * root.u; elide: Text.ElideLeft
+        Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u }
+               verticalAlignment: fieldBox.lines > 1 ? Text.AlignBottom : Text.AlignVCenter
+               wrapMode: fieldBox.lines > 1 ? Text.Wrap : Text.NoWrap; clip: true
+               text: fieldBox.value ? (fieldBox.lines > 1 ? fieldBox.value : fieldBox.value.replace(/\n/g, " / ")) + (fieldBox.active ? "|" : "")
+                                    : (fieldBox.active ? "|" : fieldBox.hint)
+               font.pixelSize: 34 * root.u; elide: fieldBox.lines > 1 ? Text.ElideNone : Text.ElideLeft
                color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
         MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
     }
@@ -1485,7 +1490,7 @@ Rectangle {
                     }
                 }
                 Text { textFormat: Text.PlainText; text: "NOTES"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
-                Field { width: editColumn.width; hint: "Notes"
+                Field { width: editColumn.width; hint: "Notes"; lines: 3
                         value: root.recEdit && root.recEdit.field === "notes" ? root.typed : (editSheet.r.notes || "")
                         active: !!root.recEdit && root.recEdit.field === "notes"
                         onTapped: root.openTextEdit("notes", "Notes", editSheet.r.notes) }
@@ -1757,7 +1762,9 @@ Rectangle {
         id: keyboard
         visible: root.typing
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-        height: (root.editing ? 640 : 532) * u
+        // the notes take several lines: the box above the keys grows by two
+        readonly property bool notes: !!root.recEdit && root.recEdit.field === "notes"
+        height: ((root.editing || root.recEdit ? 640 : 532) + (notes ? 88 : 0)) * u   // the edit box row needs the taller one
         color: "white"
         readonly property real inner: width - 40 * u
         // a plain layout: the letters, then the figures and signs a recipe or a list uses
@@ -1780,7 +1787,7 @@ Rectangle {
             Row {
                 visible: !!root.editing || !!root.recEdit
                 spacing: 8 * u
-                Field { value: root.typed; active: root.field === "name"
+                Field { value: root.typed; active: root.field === "name"; lines: keyboard.notes ? 3 : 1
                         hint: root.recEdit ? root.recEdit.label : "Name"; onTapped: root.field = "name"
                         width: keyboard.inner - (qtyField.visible ? qtyField.width + 8 * u : 0) }
                 Field { id: qtyField; visible: !!root.editing && root.currentKey === "pantry"; width: 260 * u
