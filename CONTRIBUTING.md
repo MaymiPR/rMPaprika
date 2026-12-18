@@ -48,7 +48,7 @@ weakness in a public issue, pull request, commit message or CHANGELOG entry.
 The flow is in STANDARDS.md under "Release flow"; `.github/RELEASE_CHECKLIST.md` is the list to tick, opened as an
 issue: `gh issue create --title "Release x.y.z checklist" --body-file .github/RELEASE_CHECKLIST.md`. In short: the
 local check, a run of the app on a device, `python scripts/bump_version.py x.y.z`, push main, and on approval
-`bump_version.py x.y.z --tag` and the push of the tag.
+`bump_version.py x.y.z --tag` and the push of the tag `vx.y.z`.
 
 ## Repository layout
 
@@ -61,8 +61,8 @@ local check, a run of the app on a device, `python scripts/bump_version.py x.y.z
 ## Versions
 
 One version, written by `scripts/bump_version.py` into `appVersion` in `remarkable/rmpaprika/ui/rmpaprika.qml`; the
-app's settings screen shows it. The app's `manifest.json` holds no version: AppLoad reads none. The tag is the bare
-version.
+app's settings screen shows it. The app's `manifest.json` holds no version: AppLoad reads none. The release tag is
+`v` and the version (`v1.2.0`); the version in the files and in the release's file names stays bare.
 
 ## Frozen identity
 
