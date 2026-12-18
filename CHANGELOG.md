@@ -29,7 +29,7 @@ The first public release: the app on the reMarkable. Its server is the Paprika i
 - **Small edits, favourite and pin:** a recipe's rating, times, notes, categories, one ingredient line or step,
   favourite and pin are changed from the tablet and saved to Paprika; Pinned is a view in the side menu.
 - **Add to groceries:** a recipe's lines go onto a grocery list by aisle; those the pantry has in stock or the list
-  has already start unticked.
+  has already start unticked. The list is chosen from a drop-down, or is a new one named after the recipe.
 - **Scale & Convert:** a sheet above the ingredients scales a recipe (quick choices or a typed scale) and shows it
   as written, in US or in metric units, without changing it in Paprika.
 - **Cook mode and timers:** **Start cooking** shows one step at a time with what it uses. Times in the directions
