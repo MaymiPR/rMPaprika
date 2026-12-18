@@ -80,3 +80,5 @@ app's settings screen shows it. The app's `manifest.json` holds no version: AppL
 - CI has no test job: the app has no rules of its own to test, and is tried on a device.
 - The app in `remarkable/` is QML, not Rust, because AppLoad runs QML apps.
 - The scripts in `scripts/` are Python, not Rust, so this repository needs no Rust toolchain.
+- The app has a debug-only screenshot option (`debugShots` in `config.qml`, off by default) that saves each screen it
+  opens through the rm-shot xovi extension, so that a screen can be checked on the device without a camera.

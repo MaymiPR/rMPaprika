@@ -6,6 +6,8 @@
 // tickedLast, scrolling: optional starting values for the two choices on the app's settings
 //             screen (ticked grocery items go to the bottom; long lists scroll instead of pages).
 //             Once a choice is made in the app and the reMarkable can store it, the stored one wins.
+// debugShots: for testing only, off unless set to true. Each screen the app opens is saved as a picture in
+//             /home/root/screenshots, through the rm-shot xovi extension when the reMarkable has it.
 import QtQuick 2.5
 
 QtObject {
@@ -13,4 +15,5 @@ QtObject {
     property string token: "paste-the-token-here"
     property bool tickedLast: false
     property bool scrolling: false
+    property bool debugShots: false
 }

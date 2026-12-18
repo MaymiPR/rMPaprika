@@ -42,6 +42,10 @@ is at your own risk.
 - **Tick, move, remove.** A ticked grocery is bought, a ticked pantry item is out of stock; one tap moves them to the
   other side, two taps delete them.
 - **Add items** to the pantry or a grocery list from a box above it, one after another, each under its aisle.
+- **Recipes to cook from.** The library with its views, categories, search and sort; each recipe with its
+  ingredients and directions. Cross off ingredients and highlight the step you are on.
+- **Cook mode and timers.** One step at a time with what it uses; a time in a step starts a timer, and the screen
+  flashes when it ends.
 - **Live.** A change on your phone shows on the reMarkable without a tap, and the other way round.
 - **Your login stays on your server.** The tablet holds your server's address and a token, never the Paprika
   password. The server asks Paprika often only while the app is open, and backs off when Paprika asks it to.
@@ -75,6 +79,11 @@ Each release lists checksums in `SHA256SUMS.txt` and carries build attestations
   after a second tap.
 - **+ Add item** above a list: type, tap **Add to ...**, and go on with the next; **Done** closes the box.
 - **Hold** an item to rename it, change its quantity or delete it.
+- **Recipes** is the first tab: the menu button opens the views, categories and sort, the box beside the view's
+  name searches. Open a recipe, then **Ingredients** or **Directions**; a tap crosses an ingredient off or
+  highlights a step.
+- **Start cooking** above the directions shows one step at a time with **Previous** and **Next**. Tap an underlined
+  time to start a timer; timers show at the bottom, tap one to pause or remove it.
 - **The gear** opens the settings: ticked items to the bottom, and scrolling instead of pages.
 
 ## Configuration
