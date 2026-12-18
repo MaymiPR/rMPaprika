@@ -32,6 +32,8 @@ AFFECT /qml/device/view/navigator/Navigator.qml
                 anchors.fill: parent
                 visible: active
                 active: false
+                // the app is built off the interface thread: the sidebar answers while it loads
+                asynchronous: true
 
                 function open() {
                     console.log("rMPaprika: timing open at " + Date.now());

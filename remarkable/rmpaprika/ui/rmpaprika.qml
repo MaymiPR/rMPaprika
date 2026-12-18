@@ -28,7 +28,8 @@ Rectangle {
     function unloading() {
         if (!alive) return;
         alive = false;
-        again.stop(); retry.stop(); forget.stop();
+        again.stop(); retry.stop(); forget.stop(); photoSoon.stop();
+        if (keepSoon.running) { keepSoon.stop(); keepSoon.triggered(); }   // the lists as they are now, for next time
         var open = requests;
         requests = [];
         for (var i = 0; i < open.length; i++) { try { open[i].abort(); } catch (e) {} }
@@ -194,6 +195,7 @@ Rectangle {
         for (var i = 0; i < sections.length; i++) if (sections[i].key === currentKey) found = true;
         hasRecipes = !!state.recipes;
         stampOnce(hasRecipes ? "lists and the Recipes tab shown" : "lists shown");
+        keepSoon.kept = state; keepSoon.restart();
         hasTimers = !!state.timers;
         if (state.timers && state.timers.version !== timersVersion) { timersVersion = state.timers.version; loadTimers(); }
         if (recipesMode && hasRecipes) found = true;
@@ -213,7 +215,7 @@ Rectangle {
         if (!alive) return null;
         var xhr = new XMLHttpRequest();
         var finished = false;
-        var guard = Qt.createQmlObject("import QtQuick 2.5; Timer { repeat: false }", root);
+        var guard = guardTimer.createObject(root);
         guard.interval = seconds * 1000;
         function settle() {
             finished = true;
@@ -276,6 +278,7 @@ Rectangle {
         });
     }
     Timer { id: again; interval: 5000; repeat: false; onTriggered: root.poll() }
+    Component { id: guardTimer; Timer { repeat: false } }
     // config.qml read again, past Qt's cache of the file: true when it holds another address or token
     function reloadConfig() {
         var component = Qt.createComponent(configPath + "?read=" + Date.now());
@@ -329,6 +332,32 @@ Rectangle {
         var a = store.value("tickedLast"), b = store.value("scrolling");
         if (a !== undefined) tickedLast = (a === true || a === "true");
         if (b !== undefined) scrolling = (b === true || b === "true");
+    }
+    // the tablet's copies, in the settings store: what was shown last, so the app shows it at once next time
+    function recall(kind, key) {
+        if (!store) return null;
+        try { var all = JSON.parse(store.value("cache/" + kind) || "{}"); return all[key] ? all[key].data : null; } catch (e) { return null; }
+    }
+    function remember(kind, key, data, most) {       // the newest `most` answers of a kind are kept
+        if (!store) return;
+        var all;
+        try { all = JSON.parse(store.value("cache/" + kind) || "{}"); } catch (e) { all = {}; }
+        all[key] = { at: Date.now(), data: data };
+        var keys = Object.keys(all).sort(function (a, b) { return all[b].at - all[a].at; });
+        for (var i = most; i < keys.length; i++) delete all[keys[i]];
+        store.setValue("cache/" + kind, JSON.stringify(all));
+    }
+    Timer { id: keepSoon; interval: 3000; repeat: false; property var kept: null
+            onTriggered: if (root.store && kept) root.store.setValue("cache/state", JSON.stringify(kept)) }
+    function showKept() {                            // the lists as last seen; the first answer replaces them
+        if (!store) return;
+        var state;
+        try { state = JSON.parse(store.value("cache/state") || "null"); } catch (e) { return; }
+        if (!state || !state.sections) return;
+        sections = state.sections;
+        hasRecipes = !!state.recipes;
+        if (sections.length) currentKey = sections[0].key;
+        stampOnce("lists and the Recipes tab shown from the tablet's copy");
     }
     function choose(name, value) {
         if (name === "tickedLast") tickedLast = value; else scrolling = value;
@@ -461,16 +490,24 @@ Rectangle {
         var asked = ++libAsked;
         var q = "?view=" + encodeURIComponent(libView) + "&sort=" + encodeURIComponent(libSort)
               + "&q=" + encodeURIComponent(libQuery) + "&cookbook=" + encodeURIComponent(libCookbook);
+        var kept = recall("library", q);
+        if (kept && !library) { library = kept; stampOnce("recipe library shown from the tablet's copy"); }
         call("GET", "/api/recipes" + q, null, 20, function (status, data) {
             if (asked !== libAsked) return;
             if (status === 200 && data && data.recipes) {
                 library = data;
                 stampOnce("recipe library shown");
                 if (libPage >= libPageCount) libPage = libPageCount - 1;
-                fetchPhotos(libShown, "s");
+                photosLater(libShown, "s");
+                remember("library", q, data, 4);
             } else problem = explain(status, data);
         });
     }
+    // photos come after the text: asked for a moment later, so the page is drawn first
+    property var photoQueue: []
+    function photosLater(list, size) { photoQueue = photoQueue.concat([[list, size]]); photoSoon.restart(); }
+    Timer { id: photoSoon; interval: 250; repeat: false
+            onTriggered: { var q = root.photoQueue; root.photoQueue = []; for (var i = 0; i < q.length; i++) root.fetchPhotos(q[i][0], q[i][1]); } }
     function fetchPhotos(list, size) {               // the photos of what is on the page, each asked for once
         var asked = photoAsked;
         if (Object.keys(asked).length > 120) { photos = ({}); asked = ({}); }
@@ -653,17 +690,23 @@ Rectangle {
     }
 
     function openRecipe(uid, again) {
-        var asked = Date.now();
+        var asked = Date.now(), query = uid + recipeQuery(uid);
+        function show(data) {
+            recipeTab = "ingredients"; recipePage = 0;
+            showDescription = (data.description || "").length < 400;
+            recipe = data;
+        }
+        // the tablet's copy shows at once; the server's answer then replaces it
+        var kept = again ? null : recall("recipes", query);
+        if (kept) { show(kept); stamp("recipe shown from the tablet's copy", asked); photosLater([kept], "l"); again = true; }
         call("GET", "/api/recipe/" + encodeURIComponent(uid) + recipeQuery(uid), null, 20, function (status, data) {
             if (status === 200 && data && data.uid) {
-                if (!again || !recipe || recipe.uid !== data.uid) {
-                    if (again) return;               // another recipe was opened meanwhile
-                    recipeTab = "ingredients"; recipePage = 0;
-                    showDescription = (data.description || "").length < 400;
-                }
-                recipe = data;
-                if (!again) stamp("recipe shown", asked);
-                fetchPhotos([data], "l");
+                remember("recipes", query, data, 8);
+                if (!again) show(data);
+                else if (!recipe || recipe.uid !== data.uid) return;   // another recipe was opened meanwhile
+                else recipe = data;
+                stamp(kept ? "recipe refreshed" : "recipe shown", asked);
+                photosLater([data], "l");
             } else if (!again) problem = explain(status, data);
         });
     }
@@ -855,6 +898,7 @@ Rectangle {
         tickedLast = config.tickedLast === true;
         scrolling = config.scrolling === true;
         openStore();
+        showKept();
         if (config.debugShots === true) startShots();
         poll();
         checkNow();
@@ -1107,7 +1151,7 @@ Rectangle {
         property string size: "s"
         readonly property string picture: root.photos[uid + "/" + size] || ""
         color: "#e4e4e4"; radius: 8 * root.u
-        Image { anchors.fill: parent; source: photoBox.picture; visible: !!photoBox.picture
+        Image { anchors.fill: parent; source: photoBox.picture; visible: !!photoBox.picture; asynchronous: true
                 fillMode: Image.PreserveAspectCrop; clip: true; smooth: true }
     }
 
