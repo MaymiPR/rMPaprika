@@ -193,10 +193,14 @@ Rectangle {
         pausedUntil = state.paprika_paused_until || 0;
         var found = false;
         for (var i = 0; i < sections.length; i++) if (sections[i].key === currentKey) found = true;
-        hasRecipes = !!state.recipes;
-        stampOnce(hasRecipes ? "lists and the Recipes tab shown" : "lists shown");
-        keepSoon.kept = state; keepSoon.restart();
-        hasTimers = !!state.timers;
+        // only /api/state says whether the server has recipes and timers; the answers to the app's own requests
+        // (a tick, an add, a refresh) carry the lists alone, so a missing key leaves the tabs as they are
+        if (state.recipes !== undefined) {
+            hasRecipes = !!state.recipes;
+            stampOnce(hasRecipes ? "lists and the Recipes tab shown" : "lists shown");
+            keepSoon.kept = state; keepSoon.restart();
+        }
+        if (state.timers !== undefined) hasTimers = !!state.timers;
         if (state.timers && state.timers.version !== timersVersion) { timersVersion = state.timers.version; loadTimers(); }
         if (recipesMode && hasRecipes) found = true;
         if (!found && sections.length) { currentKey = sections[0].key; page = 0; }
