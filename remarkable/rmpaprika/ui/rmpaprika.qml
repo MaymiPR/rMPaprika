@@ -28,7 +28,8 @@ Rectangle {
     function unloading() {
         if (!alive) return;
         alive = false;
-        again.stop(); retry.stop(); forget.stop();
+        again.stop(); retry.stop(); forget.stop(); photoSoon.stop(); photoDraw.stop();
+        if (keepSoon.running) { keepSoon.stop(); keepSoon.triggered(); }   // the lists as they are now, for next time
         var open = requests;
         requests = [];
         for (var i = 0; i < open.length; i++) { try { open[i].abort(); } catch (e) {} }
@@ -42,6 +43,14 @@ Rectangle {
     readonly property string appVersion: "1.0.0"     // written by scripts/bump_version.py
     property var config: null
     property bool alive: true
+    // timings in the journal ("rMPaprika: timing ..."): how long the app takes to show what was asked for
+    readonly property real bornAt: Date.now()
+    property var stamped: ({})
+    function stamp(what, since) {
+        var now = Date.now();
+        console.log("rMPaprika: timing " + what + " at " + now + ": " + (now - (since || bornAt)) + " ms" + (since ? "" : " after the app was made"));
+    }
+    function stampOnce(what) { if (stamped[what]) return; stamped[what] = true; stamp(what); }
     property var pollXhr: null
     // The pictures of the buttons and the logo: files beside this one, or, in the sidebar build, held here as data
     // addresses so that the app is one text file (build.sh fills the next line; keep it on one line).
@@ -188,8 +197,14 @@ Rectangle {
         pausedUntil = state.paprika_paused_until || 0;
         var found = false;
         for (var i = 0; i < sections.length; i++) if (sections[i].key === currentKey) found = true;
-        hasRecipes = !!state.recipes;
-        hasTimers = !!state.timers;
+        // only /api/state says whether the server has recipes and timers; the answers to the app's own requests
+        // (a tick, an add, a refresh) carry the lists alone, so a missing key leaves the tabs as they are
+        if (state.recipes !== undefined) {
+            hasRecipes = !!state.recipes;
+            stampOnce(hasRecipes ? "lists and the Recipes tab shown" : "lists shown");
+            keepSoon.kept = state; keepSoon.restart();
+        }
+        if (state.timers !== undefined) hasTimers = !!state.timers;
         if (state.timers && state.timers.version !== timersVersion) { timersVersion = state.timers.version; loadTimers(); }
         if (recipesMode && hasRecipes) found = true;
         if (!found && sections.length) { currentKey = sections[0].key; page = 0; }
@@ -208,7 +223,7 @@ Rectangle {
         if (!alive) return null;
         var xhr = new XMLHttpRequest();
         var finished = false;
-        var guard = Qt.createQmlObject("import QtQuick 2.5; Timer { repeat: false }", root);
+        var guard = guardTimer.createObject(root);
         guard.interval = seconds * 1000;
         function settle() {
             finished = true;
@@ -271,6 +286,7 @@ Rectangle {
         });
     }
     Timer { id: again; interval: 5000; repeat: false; onTriggered: root.poll() }
+    Component { id: guardTimer; Timer { repeat: false } }
     // config.qml read again, past Qt's cache of the file: true when it holds another address or token
     function reloadConfig() {
         var component = Qt.createComponent(configPath + "?read=" + Date.now());
@@ -325,6 +341,32 @@ Rectangle {
         if (a !== undefined) tickedLast = (a === true || a === "true");
         if (b !== undefined) scrolling = (b === true || b === "true");
     }
+    // the tablet's copies, in the settings store: what was shown last, so the app shows it at once next time
+    function recall(kind, key) {
+        if (!store) return null;
+        try { var all = JSON.parse(store.value("cache/" + kind) || "{}"); return all[key] ? all[key].data : null; } catch (e) { return null; }
+    }
+    function remember(kind, key, data, most) {       // the newest `most` answers of a kind are kept
+        if (!store) return;
+        var all;
+        try { all = JSON.parse(store.value("cache/" + kind) || "{}"); } catch (e) { all = {}; }
+        all[key] = { at: Date.now(), data: data };
+        var keys = Object.keys(all).sort(function (a, b) { return all[b].at - all[a].at; });
+        for (var i = most; i < keys.length; i++) delete all[keys[i]];
+        store.setValue("cache/" + kind, JSON.stringify(all));
+    }
+    Timer { id: keepSoon; interval: 3000; repeat: false; property var kept: null
+            onTriggered: if (root.store && kept) root.store.setValue("cache/state", JSON.stringify(kept)) }
+    function showKept() {                            // the lists as last seen; the first answer replaces them
+        if (!store) return;
+        var state;
+        try { state = JSON.parse(store.value("cache/state") || "null"); } catch (e) { return; }
+        if (!state || !state.sections) return;
+        sections = state.sections;
+        hasRecipes = !!state.recipes;
+        if (sections.length) currentKey = sections[0].key;
+        stampOnce("lists and the Recipes tab shown from the tablet's copy");
+    }
     function choose(name, value) {
         if (name === "tickedLast") tickedLast = value; else scrolling = value;
         page = 0;
@@ -370,9 +412,12 @@ Rectangle {
     Timer { id: forget; interval: 5000; repeat: false
             onTriggered: { root.confirmRemove = false; root.confirmDelete = false; } }
     onCurrentKeyChanged: {
+        // currentKey itself, not recipesMode: a binding on currentKey may not have caught up when this runs, and
+        // then the first tap on Recipes started no load and the library stayed empty
+        var toRecipes = currentKey === "recipes";
         confirmRemove = false; menuOpen = false;
-        if (recipesMode || searching) closeKeyboard();
-        if (recipesMode && !library) loadLibrary();
+        if (toRecipes || searching) closeKeyboard();
+        if (toRecipes && !library) loadLibrary();
     }
     function closeKeyboard() {
         typing = false; typed = ""; typedQty = ""; field = "name"; editing = null
@@ -382,6 +427,15 @@ Rectangle {
         if (field === "qty") typedQty += ch; else typed += ch;
         shift = false;
         if (searching) searchSoon.restart();
+    }
+    // Enter: a new line in the notes; elsewhere what the keyboard's main button does
+    function enter() {
+        if (recEdit && recEdit.field === "notes") { press("\n"); return; }
+        if (recEdit) saveRecEdit();
+        else if (editing) saveEdit();
+        else if (scaleTyping) applyTypedScale();
+        else if (searching) { search(); closeKeyboard(); }
+        else addTyped();
     }
     function backspace() {
         if (field === "qty") typedQty = typedQty.slice(0, -1); else typed = typed.slice(0, -1);
@@ -456,15 +510,42 @@ Rectangle {
         var asked = ++libAsked;
         var q = "?view=" + encodeURIComponent(libView) + "&sort=" + encodeURIComponent(libSort)
               + "&q=" + encodeURIComponent(libQuery) + "&cookbook=" + encodeURIComponent(libCookbook);
+        var kept = recall("library", q);
+        if (kept && !library) { library = kept; stampOnce("recipe library shown from the tablet's copy"); }
         call("GET", "/api/recipes" + q, null, 20, function (status, data) {
             if (asked !== libAsked) return;
             if (status === 200 && data && data.recipes) {
                 library = data;
+                stampOnce("recipe library shown");
+                if (recipesTapped) { stamp("recipe library shown after the Recipes tab", recipesTapped); recipesTapped = 0; }
                 if (libPage >= libPageCount) libPage = libPageCount - 1;
-                fetchPhotos(libShown, "s");
+                photosLater(libShown, "s");
+                remember("library", q, data, 4);
             } else problem = explain(status, data);
         });
     }
+    // photos come after the text: asked for a moment later, so the page is drawn first
+    property var photoQueue: []
+    function photosLater(list, size) { photoQueue = photoQueue.concat([[list, size]]); photoSoon.restart(); }
+    Timer { id: photoSoon; interval: 250; repeat: false
+            onTriggered: { var q = root.photoQueue; root.photoQueue = []; for (var i = 0; i < q.length; i++) root.fetchPhotos(q[i][0], q[i][1]); } }
+    // photos that arrived, drawn together: one redraw of the page instead of one for each photo
+    property var photoArrived: ({})
+    property real photoFirstAsked: 0
+    property real recipesTapped: 0                   // for the timing line: when the Recipes tab was tapped
+    function photoIn(key, data) {
+        photoArrived[key] = data;
+        photoDraw.restart();
+    }
+    Timer { id: photoDraw; interval: 120; repeat: false
+            onTriggered: {
+                var copy = Object.assign({}, root.photos), n = 0;
+                for (var k in root.photoArrived) { copy[k] = root.photoArrived[k]; n++; }
+                root.photoArrived = ({});
+                root.photos = copy;
+                if (root.photoFirstAsked) root.stamp(n + " photo(s) shown", root.photoFirstAsked);
+                root.photoFirstAsked = 0;
+            } }
     function fetchPhotos(list, size) {               // the photos of what is on the page, each asked for once
         var asked = photoAsked;
         if (Object.keys(asked).length > 120) { photos = ({}); asked = ({}); }
@@ -473,12 +554,10 @@ Rectangle {
             var key = list[i].uid + "/" + size;
             if (asked[key]) continue;
             asked[key] = true;
+            if (!photoFirstAsked) photoFirstAsked = Date.now();
             (function (key, uid) {
                 call("GET", "/api/photo/" + encodeURIComponent(uid) + "?size=" + size, null, 30, function (status, data) {
-                    if (status !== 200 || !data || !data.data) return;
-                    var copy = Object.assign({}, photos);
-                    copy[key] = data.data;
-                    photos = copy;
+                    if (status === 200 && data && data.data) photoIn(key, data.data);
                 });
             })(key, list[i].uid);
         }
@@ -503,7 +582,7 @@ Rectangle {
     readonly property int libPerPage: Math.max(2, Math.floor(libList.height / (136 * u)))
     readonly property int libPageCount: Math.max(1, Math.ceil(libRecipes.length / libPerPage))
     readonly property var libShown: libRecipes.slice(libPage * libPerPage, (libPage + 1) * libPerPage)
-    onLibShownChanged: if (recipesMode) fetchPhotos(libShown, "s")
+    onLibShownChanged: if (recipesMode) photosLater(libShown, "s")
 
     // scale and units: the server answers with the lines scaled and converted
     function recipeQuery(uid) {
@@ -626,7 +705,7 @@ Rectangle {
     }
     function openTextEdit(field, label, now) {       // notes and times, from the Edit sheet
         closeKeyboard();
-        recEdit = { field: field, label: label };
+        recEdit = { field: field, label: label, was: now || "" };
         typed = now || ""; typing = true;
     }
     function saveRecEdit() {
@@ -656,15 +735,23 @@ Rectangle {
     }
 
     function openRecipe(uid, again) {
+        var asked = Date.now(), query = uid + recipeQuery(uid);
+        function show(data) {
+            recipeTab = "ingredients"; recipePage = 0;
+            showDescription = (data.description || "").length < 400;
+            recipe = data;
+        }
+        // the tablet's copy shows at once; the server's answer then replaces it
+        var kept = again ? null : recall("recipes", query);
+        if (kept) { show(kept); stamp("recipe shown from the tablet's copy", asked); photosLater([kept], "l"); again = true; }
         call("GET", "/api/recipe/" + encodeURIComponent(uid) + recipeQuery(uid), null, 20, function (status, data) {
             if (status === 200 && data && data.uid) {
-                if (!again || !recipe || recipe.uid !== data.uid) {
-                    if (again) return;               // another recipe was opened meanwhile
-                    recipeTab = "ingredients"; recipePage = 0;
-                    showDescription = (data.description || "").length < 400;
-                }
-                recipe = data;
-                fetchPhotos([data], "l");
+                remember("recipes", query, data, 8);
+                if (!again) show(data);
+                else if (!recipe || recipe.uid !== data.uid) return;   // another recipe was opened meanwhile
+                else recipe = data;
+                stamp(kept ? "recipe refreshed" : "recipe shown", asked);
+                photosLater([data], "l");
             } else if (!again) problem = explain(status, data);
         });
     }
@@ -851,6 +938,7 @@ Rectangle {
     }
 
     Component.onCompleted: {
+        stamp("made");
         var component = Qt.createComponent(configPath);
         if (component.status !== Component.Ready) {
             problem = "Settings file missing or broken: /home/root/.config/rmpaprika/config.qml";
@@ -861,6 +949,7 @@ Rectangle {
         tickedLast = config.tickedLast === true;
         scrolling = config.scrolling === true;
         openStore();
+        showKept();
         if (config.debugShots === true) startShots();
         poll();
         checkNow();
@@ -918,12 +1007,17 @@ Rectangle {
         property string value: ""
         property string hint: ""
         property bool active: false
+        // more than one line (the notes): line breaks show as they are, and the end of the text stays in view
+        property int lines: 1
         signal tapped
-        height: 96 * root.u; radius: 10 * root.u
+        height: (lines > 1 ? 40 + 44 * lines : 96) * root.u; radius: 10 * root.u
         border.width: (active ? 5 : 2) * root.u; border.color: "black"
-        Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
-               text: fieldBox.value ? fieldBox.value + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
-               font.pixelSize: 34 * root.u; elide: Text.ElideLeft
+        Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u }
+               verticalAlignment: fieldBox.lines > 1 ? Text.AlignBottom : Text.AlignVCenter
+               wrapMode: fieldBox.lines > 1 ? Text.Wrap : Text.NoWrap; clip: true
+               text: fieldBox.value ? (fieldBox.lines > 1 ? fieldBox.value : fieldBox.value.replace(/\n/g, " / ")) + (fieldBox.active ? "|" : "")
+                                    : (fieldBox.active ? "|" : fieldBox.hint)
+               font.pixelSize: 34 * root.u; elide: fieldBox.lines > 1 ? Text.ElideNone : Text.ElideLeft
                color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
         MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
     }
@@ -961,7 +1055,7 @@ Rectangle {
             id: tabRow
             spacing: 14 * u
             Button { visible: root.hasRecipes; label: "Recipes"; strong: root.recipesMode; size: 30
-                     onTapped: { root.recipe = null; root.currentKey = "recipes"; } }
+                     onTapped: { root.recipesTapped = Date.now(); root.recipe = null; root.currentKey = "recipes"; } }
             Repeater {
                 model: root.sections
                 Button { label: root.tabLabel(modelData); strong: modelData.key === root.currentKey; size: 30
@@ -1113,7 +1207,7 @@ Rectangle {
         property string size: "s"
         readonly property string picture: root.photos[uid + "/" + size] || ""
         color: "#e4e4e4"; radius: 8 * root.u
-        Image { anchors.fill: parent; source: photoBox.picture; visible: !!photoBox.picture
+        Image { anchors.fill: parent; source: photoBox.picture; visible: !!photoBox.picture; asynchronous: true
                 fillMode: Image.PreserveAspectCrop; clip: true; smooth: true }
     }
 
@@ -1507,7 +1601,7 @@ Rectangle {
                     }
                 }
                 Text { textFormat: Text.PlainText; text: "NOTES"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
-                Field { width: editColumn.width; hint: "Notes"
+                Field { width: editColumn.width; hint: "Notes"; lines: 3
                         value: root.recEdit && root.recEdit.field === "notes" ? root.typed : (editSheet.r.notes || "")
                         active: !!root.recEdit && root.recEdit.field === "notes"
                         onTapped: root.openTextEdit("notes", "Notes", editSheet.r.notes) }
@@ -1526,8 +1620,14 @@ Rectangle {
                        text: "To change one ingredient line or step, hold it in the recipe." }
             }
         }
-        Button { id: editDone; anchors { right: parent.right; bottom: parent.bottom; margins: 28 * root.u; bottomMargin: 36 * root.u + root.stripH }
-                 label: "Done"; strong: true; size: 30; onTapped: { root.closeKeyboard(); root.editOpen = false; } }
+        // above the keyboard while it is open; what was typed is saved, not lost
+        Button { id: editDone; anchors { right: parent.right; bottom: parent.bottom; margins: 28 * root.u
+                                         bottomMargin: root.typing ? keyboard.height + 16 * root.u : 36 * root.u + root.stripH }
+                 label: "Done"; strong: true; size: 30
+                 onTapped: {
+                     if (root.recEdit && root.typed.trim() !== String(root.recEdit.was || "").trim()) root.saveRecEdit();
+                     root.closeKeyboard(); root.editOpen = false;
+                 } }
     }
 
     // ---------- add to groceries: a sheet over the recipe ----------
@@ -1794,15 +1894,18 @@ Rectangle {
         id: keyboard
         visible: root.typing
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-        height: (root.editing ? 640 : 532) * u
+        // the notes take several lines: the box above the keys grows by two
+        readonly property bool notes: !!root.recEdit && root.recEdit.field === "notes"
+        height: ((root.editing || root.recEdit ? 640 : 532) + (notes ? 88 : 0)) * u   // the edit box row needs the taller one
         color: "white"
         readonly property real inner: width - 40 * u
+        // a plain layout: the letters, then the figures and signs a recipe or a list uses
         readonly property var letters: [["q","w","e","r","t","y","u","i","o","p"],
-                                        ["a","s","d","f","g","h","j","k","l","ñ"],
-                                        ["z","x","c","v","b","n","m","á","é","í"]]
+                                        ["a","s","d","f","g","h","j","k","l","'"],
+                                        ["z","x","c","v","b","n","m",",",".","-"]]
         readonly property var others:  [["1","2","3","4","5","6","7","8","9","0"],
-                                        ["ó","ú","ü","-","/","&","(",")","%","'"],
-                                        [".",",",":","½","¼","¾","+","#","!","?"]]
+                                        ["-","/","&","(",")","%","'","\"","@","*"],
+                                        [".",",",":",";","½","¼","¾","+","!","?"]]
         readonly property var layout: root.symbols ? others : letters
         // a second button in the bottom row: Delete item, or Remove line for a recipe's line
         readonly property bool wide: !!root.editing || (!!root.recEdit && (root.recEdit.field === "ingredient" || root.recEdit.field === "step"))
@@ -1816,7 +1919,7 @@ Rectangle {
             Row {
                 visible: !!root.editing || !!root.recEdit
                 spacing: 8 * u
-                Field { value: root.typed; active: root.field === "name"
+                Field { value: root.typed; active: root.field === "name"; lines: keyboard.notes ? 3 : 1
                         hint: root.recEdit ? root.recEdit.label : "Name"; onTapped: root.field = "name"
                         width: keyboard.inner - (qtyField.visible ? qtyField.width + 8 * u : 0) }
                 Field { id: qtyField; visible: !!root.editing && root.currentKey === "pantry"; width: 260 * u
@@ -1841,7 +1944,8 @@ Rectangle {
                 spacing: 8 * root.u
                 Button { label: "Shift"; size: 26; strong: root.shift; width: 150 * root.u; onTapped: root.shift = !root.shift }
                 Button { label: root.symbols ? "abc" : "123"; size: 26; width: 120 * root.u; onTapped: root.symbols = !root.symbols }
-                Button { label: "space"; size: 26; width: keyboard.inner - 464 * root.u; onTapped: root.press(" ") }
+                Button { label: "space"; size: 26; width: keyboard.inner - 622 * root.u; onTapped: root.press(" ") }
+                Button { label: "Enter"; size: 26; width: 150 * root.u; onTapped: root.enter() }
                 Button { label: "Backspace"; size: 24; width: 170 * root.u; onTapped: root.backspace() }
             }
 
