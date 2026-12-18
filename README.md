@@ -60,7 +60,8 @@ You need a reMarkable in developer mode with [xovi](https://github.com/asivery/r
 2. On its Paprika page, under **The app on the reMarkable**: with the tablet linked (**Devices**, **Link**), choose
    **Install** beside **rMPaprika app**. Without the link, download the app's zip and `config.qml` there and copy
    them as the page shows.
-3. On the reMarkable, open **rMPaprika** in AppLoad.
+3. On the reMarkable, open **rMPaprika** in AppLoad, or on software 3.29.1 install the sidebar entry instead and
+   open **Paprika** in the sidebar. Keep one of the two, never both.
 
 [docs/INSTALL.md](docs/INSTALL.md) has every step with its check, the copy commands, the sidebar entry and updating.
 Each release lists checksums in `SHA256SUMS.txt` and carries build attestations
