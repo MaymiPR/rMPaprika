@@ -2,11 +2,13 @@
 
     python scripts/bump_version.py 1.2.0 --dry     # show what would change
     python scripts/bump_version.py 1.2.0           # write, and commit "Release 1.2.0"
-    python scripts/bump_version.py 1.2.0 --tag     # create the annotated tag 1.2.0 on the release commit (not pushed)
-    python scripts/bump_version.py 1.2.0-rc.1 --tag   # a candidate of 1.2.0: tagged on the same commit, no file changes
+    python scripts/bump_version.py 1.2.0 --tag     # create the annotated tag v1.2.0 on the release commit (not pushed)
+    python scripts/bump_version.py 1.2.0-rc.1 --tag   # a candidate of 1.2.0: tagged v1.2.0-rc.1 on the same commit
     python scripts/bump_version.py --show          # print the version each file holds
+    python scripts/bump_version.py --of v1.2.0     # print the bare version a tag or a typed version names
 
-A version is never edited by hand. The tag is the bare version, without a leading v (STANDARDS.md, Versions).
+A version is never edited by hand. The files hold the bare version (1.2.0); its tag is v and the version (v1.2.0).
+A version may be given with or without the v. The tag 1.0.0-rc.1, from before, keeps its bare form.
 The commit and the tag carry the maintainer's no-reply identity. Nothing is pushed. Standard library only.
 """
 import argparse, datetime, json, os, re, subprocess, sys
@@ -27,7 +29,7 @@ integration of [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs).
 
 **Tested on** the reMarkable Paper Pro Move only.
 
-**Install:** follow [docs/INSTALL.md](https://github.com/MaymiPR/rMPaprika/blob/{version}/docs/INSTALL.md). Every
+**Install:** follow [docs/INSTALL.md](https://github.com/MaymiPR/rMPaprika/blob/{tag}/docs/INSTALL.md). Every
 file is listed in `SHA256SUMS.txt`.
 """
 # Project block end
@@ -66,13 +68,36 @@ def _write(path, kind, version):
     return new != text
 
 
+VERSION = r'\d+\.\d+\.\d+(?:-rc\.\d+)?'
+
+
+def version_of(name):
+    """The bare version a tag or a typed version names, with or without its leading v; None if it names none."""
+    m = re.fullmatch(r'v?(' + VERSION + ')', (name or '').strip())
+    return m.group(1) if m else None
+
+
+def tag_of(version):
+    """The release tag of a version: v and the bare version."""
+    return 'v' + version_of(version)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('version', nargs='?')
     ap.add_argument('--dry', action='store_true')
     ap.add_argument('--tag', action='store_true')
     ap.add_argument('--show', action='store_true')
+    ap.add_argument('--of', metavar='NAME', help='print the bare version NAME names, or fail')
     args = ap.parse_args()
+    if args.of is not None:
+        bare = version_of(args.of)
+        if bare is None:
+            sys.exit(f'not a version: {args.of}')
+        print(bare)
+        return 0
+    if args.version and version_of(args.version):
+        args.version = version_of(args.version)
     if args.show or not args.version:
         for path, v in read_versions().items():
             print(f'{v}\t{path}')
@@ -84,8 +109,9 @@ def main():
         # a candidate (1.2.0-rc.1) is tagged on the commit that holds its version (1.2.0)
         if set(read_versions().values()) != {args.version.split('-rc.')[0]}:
             sys.exit('the files do not hold this version: run without --tag first')
-        git(*IDENTITY, 'tag', '-a', args.version, '-m', args.version)
-        print(f'tag {args.version} created; push it on approval: git push origin {args.version}')
+        tag = tag_of(args.version)
+        git(*IDENTITY, 'tag', '-a', tag, '-m', tag)
+        print(f'tag {tag} created; push it on approval: git push origin {tag}')
         return 0
     log = _read('CHANGELOG.md')
     dated = f'## {args.version} ({datetime.date.today().isoformat()})'

@@ -25,13 +25,13 @@ STANDARDS.md.
 - [ ] A first release, or the workflows changed since the last one: Build and release run by hand on `main`
   (artifacts only) and its files checked.
 - [ ] Approval for the tag recorded with its date.
-- [ ] `python scripts/bump_version.py <version> --tag`, then `git push origin <version>`; or Build and release run by
-  hand with the version typed in (a `-rc.N` version first for a pre-release).
+- [ ] `python scripts/bump_version.py <version> --tag`, then `git push origin v<version>`; or Build and release run
+  by hand with the version typed in (a `-rc.N` version first for a pre-release).
 - [ ] The release run is green on every job with zero warnings.
 
 ## After
 
-- [ ] The release page is not a draft; its title is the version; it holds
+- [ ] The release page is not a draft; its title is the tag (`v<version>`); it holds
   `rmpaprika-<version>-remarkable.zip` and `SHA256SUMS.txt`; the notes are the CHANGELOG section plus the footer.
 - [ ] The app from the release's zip opens on the reMarkable.
 - [ ] The pin of the app in rmfakecloud-rs (`ui/src/ui/clientFiles.js`) names this version.

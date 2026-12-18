@@ -21,7 +21,10 @@ in its first 8 KB is binary and skipped. Rules:
     D  an em or en dash in any text file; Markdown only: a heading that is a date or names a round, session, log,
        diary or progress, and a line that starts with an ISO date and a colon
     W  trailing whitespace; CRLF line endings
-    V  the versions disagree: every file bump_version.py writes holds the same version
+    V  the versions disagree: every file bump_version.py writes holds the same version; or a tag is read or made
+       other than as v and the bare version (v1.2.0, v1.2.0-rc.1; the bare form is still read)
+    T  a QML Text element that does not set textFormat: text from Paprika or the server is never read as markup
+       unless the element says so (Text.PlainText, or Text.StyledText for text the app escaped itself)
 
 Licence texts (LICENSE, COPYING, THIRD-PARTY-NOTICES) and CODE_OF_CONDUCT.md are verbatim third-party text: the
 P, Q, E and D rules skip them. --release also requires `## Unreleased` as the first section of CHANGELOG.md, and
@@ -32,7 +35,7 @@ import argparse, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
-from bump_version import PROJECT_ID, read_versions  # noqa: E402
+from bump_version import PROJECT_ID, read_versions, tag_of, version_of  # noqa: E402
 
 VERBATIM = re.compile(r'(^|/)(LICENSE|COPYING|THIRD-PARTY-NOTICES[^/]*|CODE_OF_CONDUCT\.md|package-lock\.json)$')
 GENERATED = re.compile(r'(^|/)package-lock\.json$')
@@ -50,12 +53,45 @@ OK_EMAIL = re.compile(r'(?i)@users\.noreply\.github\.com$|@example\.(com|org|net
 DASH = re.compile('[–—]')
 D_HEAD = re.compile(r'(?i)^#+\s*(\d{4}-\d{2}-\d{2}\b|.*\b(session|round \d|diary|progress|worklog|log of)\b)')
 D_LINE = re.compile(r'^\d{4}-\d{2}-\d{2}\s*:')
+# a tag or a typed version, and the bare version it names (None: not a version)
+TAG_CASES = [('v1.2.0', '1.2.0'), ('1.2.0', '1.2.0'), ('v1.2.0-rc.1', '1.2.0-rc.1'), ('1.0.0-rc.1', '1.0.0-rc.1'),
+             (' v2.10.3 ', '2.10.3'), ('vv1.2.0', None), ('V1.2.0', None), ('v1.2', None), ('release-1.2.0', None),
+             ('v1.2.0-beta', None), ('', None)]
 
 
 def tracked():
     out = subprocess.run(['git', '-C', ROOT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
                          capture_output=True, check=True).stdout.decode()
     return sorted(p for p in out.split('\0') if p and os.path.isfile(os.path.join(ROOT, p)))
+
+
+QML_TEXT = re.compile(r'\bText\s*\{')
+
+
+def qml_texts(text):
+    """The line of each Text element whose own block (nested elements left out) sets no textFormat."""
+    out = []
+    for m in QML_TEXT.finditer(text):
+        depth, i, own, quote = 1, m.end(), [], None
+        while i < len(text) and depth:
+            c = text[i]
+            if quote:
+                if c == '\\':
+                    i += 1
+                elif c == quote:
+                    quote = None
+            elif c in '"\'':
+                quote = c
+            elif c == '{':
+                depth += 1
+            elif c == '}':
+                depth -= 1
+            if depth == 1 and not quote:
+                own.append(c)
+            i += 1
+        if not re.search(r'\btextFormat\s*:', ''.join(own)):
+            out.append(text.count('\n', 0, m.start()) + 1)
+    return out
 
 
 def check_file(path, fix, findings):
@@ -78,6 +114,9 @@ def check_file(path, fix, findings):
     def add(n, rule, what):
         findings.append(f'{path}:{n}: {rule}: {what.strip()[:120]}')
 
+    if path.endswith('.qml'):
+        for n in qml_texts(text):
+            add(n, 'T', 'a Text without textFormat')
     for n, line in enumerate(text.split('\n'), start=1):
         if line.endswith('\r'):
             add(n, 'W', 'CRLF line ending')
@@ -121,6 +160,9 @@ def main():
     versions = read_versions()
     if len(set(versions.values())) > 1:
         findings.append('versions: V: ' + ', '.join(f'{k} {v}' for k, v in versions.items()))
+    for name, bare in TAG_CASES:
+        if version_of(name) != bare or (bare and tag_of(name) != 'v' + bare):
+            findings.append(f'scripts/bump_version.py: V: {name!r} reads as {version_of(name)!r}, expected {bare!r}')
     if args.release:
         log = open(os.path.join(ROOT, 'CHANGELOG.md'), encoding='utf-8').read()
         heads = [l for l in log.split('\n') if l.startswith('## ')]
