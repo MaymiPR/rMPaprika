@@ -34,6 +34,7 @@ AFFECT /qml/device/view/navigator/Navigator.qml
                 active: false
 
                 function open() {
+                    console.log("rMPaprika: timing open at " + Date.now());
                     if (!active) source = "file:///home/root/.local/share/rmpaprika/rmpaprika.qml";
                     active = true;
                 }
@@ -43,6 +44,7 @@ AFFECT /qml/device/view/navigator/Navigator.qml
                     try { if (item && item.unloading) item.unloading(); } catch (e) {}
                     active = false;
                 }
+                onLoaded: console.log("rMPaprika: timing loaded at " + Date.now())
                 onStatusChanged: {
                     if (status === Loader.Error) {
                         console.log("rMPaprika: the app could not be loaded from /home/root/.local/share/rmpaprika");

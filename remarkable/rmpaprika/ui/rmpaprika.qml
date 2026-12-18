@@ -42,6 +42,14 @@ Rectangle {
     readonly property string appVersion: "1.0.0"     // written by scripts/bump_version.py
     property var config: null
     property bool alive: true
+    // timings in the journal ("rMPaprika: timing ..."): how long the app takes to show what was asked for
+    readonly property real bornAt: Date.now()
+    property var stamped: ({})
+    function stamp(what, since) {
+        var now = Date.now();
+        console.log("rMPaprika: timing " + what + " at " + now + ": " + (now - (since || bornAt)) + " ms" + (since ? "" : " after the app was made"));
+    }
+    function stampOnce(what) { if (stamped[what]) return; stamped[what] = true; stamp(what); }
     property var pollXhr: null
     // The pictures of the buttons and the logo: files beside this one, or, in the sidebar build, held here as data
     // addresses so that the app is one text file (build.sh fills the next line; keep it on one line).
@@ -185,6 +193,7 @@ Rectangle {
         var found = false;
         for (var i = 0; i < sections.length; i++) if (sections[i].key === currentKey) found = true;
         hasRecipes = !!state.recipes;
+        stampOnce(hasRecipes ? "lists and the Recipes tab shown" : "lists shown");
         hasTimers = !!state.timers;
         if (state.timers && state.timers.version !== timersVersion) { timersVersion = state.timers.version; loadTimers(); }
         if (recipesMode && hasRecipes) found = true;
@@ -456,6 +465,7 @@ Rectangle {
             if (asked !== libAsked) return;
             if (status === 200 && data && data.recipes) {
                 library = data;
+                stampOnce("recipe library shown");
                 if (libPage >= libPageCount) libPage = libPageCount - 1;
                 fetchPhotos(libShown, "s");
             } else problem = explain(status, data);
@@ -469,14 +479,15 @@ Rectangle {
             var key = list[i].uid + "/" + size;
             if (asked[key]) continue;
             asked[key] = true;
-            (function (key, uid) {
+            (function (key, uid, asked) {
                 call("GET", "/api/photo/" + encodeURIComponent(uid) + "?size=" + size, null, 30, function (status, data) {
                     if (status !== 200 || !data || !data.data) return;
                     var copy = Object.assign({}, photos);
                     copy[key] = data.data;
                     photos = copy;
+                    if (key.slice(-2) === "/l") stamp("recipe photo shown", asked);
                 });
-            })(key, list[i].uid);
+            })(key, list[i].uid, Date.now());
         }
         photoAsked = asked;
     }
@@ -642,6 +653,7 @@ Rectangle {
     }
 
     function openRecipe(uid, again) {
+        var asked = Date.now();
         call("GET", "/api/recipe/" + encodeURIComponent(uid) + recipeQuery(uid), null, 20, function (status, data) {
             if (status === 200 && data && data.uid) {
                 if (!again || !recipe || recipe.uid !== data.uid) {
@@ -650,6 +662,7 @@ Rectangle {
                     showDescription = (data.description || "").length < 400;
                 }
                 recipe = data;
+                if (!again) stamp("recipe shown", asked);
                 fetchPhotos([data], "l");
             } else if (!again) problem = explain(status, data);
         });
@@ -831,6 +844,7 @@ Rectangle {
     }
 
     Component.onCompleted: {
+        stamp("made");
         var component = Qt.createComponent(configPath);
         if (component.status !== Component.Ready) {
             problem = "Settings file missing or broken: /home/root/.config/rmpaprika/config.qml";
