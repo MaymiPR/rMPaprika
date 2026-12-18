@@ -565,7 +565,7 @@ Rectangle {
         border.width: 3 * root.u
         border.color: "black"
         radius: 10 * root.u
-        Text { id: caption; anchors.centerIn: parent; text: button.label; color: button.strong ? "white" : "black"
+        Text { id: caption; textFormat: Text.PlainText; anchors.centerIn: parent; text: button.label; color: button.strong ? "white" : "black"
                font.pixelSize: button.size * root.u; font.bold: button.strong }
         MouseArea { anchors.fill: parent; onClicked: button.tapped() }
     }
@@ -588,7 +588,7 @@ Rectangle {
         signal picked(bool second)
         width: parent ? parent.width : 0
         spacing: 16 * root.u
-        Text { text: choice.question; font.pixelSize: 30 * root.u; font.bold: true; color: "black" }
+        Text { textFormat: Text.PlainText; text: choice.question; font.pixelSize: 30 * root.u; font.bold: true; color: "black" }
         Row {
             spacing: 14 * root.u
             Button { label: choice.first; strong: !choice.secondChosen; width: (choice.width - 14 * root.u) / 2
@@ -607,7 +607,7 @@ Rectangle {
         signal tapped
         height: 96 * root.u; radius: 10 * root.u
         border.width: (active ? 5 : 2) * root.u; border.color: "black"
-        Text { anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
+        Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
                text: fieldBox.value ? fieldBox.value + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
                font.pixelSize: 34 * root.u; elide: Text.ElideLeft
                color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
@@ -623,10 +623,10 @@ Rectangle {
         Image { id: logo; anchors.verticalCenter: parent.verticalCenter; height: 108 * u; width: Math.round(height * 63 / 87)
                 sourceSize: Qt.size(width, height); fillMode: Image.PreserveAspectFit
                 source: root.logoSvg; smooth: true }
-        Text { id: title; anchors { left: logo.right; leftMargin: 16 * u; verticalCenter: parent.verticalCenter }
+        Text { id: title; textFormat: Text.PlainText; anchors { left: logo.right; leftMargin: 16 * u; verticalCenter: parent.verticalCenter }
                text: "rMPaprika"
                font.pixelSize: 46 * u; font.bold: true; color: "black" }
-        Text { anchors { left: title.right; right: icons.left; verticalCenter: parent.verticalCenter; margins: 20 * u }
+        Text { textFormat: Text.PlainText; anchors { left: title.right; right: icons.left; verticalCenter: parent.verticalCenter; margins: 20 * u }
                text: root.statusLine; font.pixelSize: 24 * u; color: "black"; wrapMode: Text.Wrap
                maximumLineCount: 2; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight }
         Row { id: icons; anchors { right: parent.right; rightMargin: -16 * u; verticalCenter: parent.verticalCenter }
@@ -692,7 +692,7 @@ Rectangle {
                  label: actions.action ? actions.action.text : ""; onTapped: root.move() }
         Rectangle { visible: !actions.action && actions.ticked === 0; anchors.fill: parent; radius: 10 * u
                     border.width: 2 * u; border.color: "#b0b0b0"; color: "white"
-                    Text { anchors.centerIn: parent; font.pixelSize: 26 * u; color: "#909090"
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; font.pixelSize: 26 * u; color: "#909090"
                            text: root.currentKey === "pantry" ? "Tick what you ran out of" : "Tick what is in the cart" } }
     }
 
@@ -702,10 +702,10 @@ Rectangle {
         visible: !root.recipesMode
         anchors { top: actions.bottom; bottom: footer.top; left: parent.left; right: parent.right
                   leftMargin: 28 * u; rightMargin: 28 * u; topMargin: 8 * u }
-        Text { visible: root.rows.length === 0 && root.sections.length > 0; anchors.centerIn: parent
+        Text { textFormat: Text.PlainText; visible: root.rows.length === 0 && root.sections.length > 0; anchors.centerIn: parent
                text: root.currentKey === "pantry" ? "The pantry is empty." : "Nothing to buy."
                font.pixelSize: 32 * u; color: "black" }
-        Text { visible: root.sections.length === 0 && !root.problem; anchors.centerIn: parent
+        Text { textFormat: Text.PlainText; visible: root.sections.length === 0 && !root.problem; anchors.centerIn: parent
                text: "Loading..."; font.pixelSize: 32 * u; color: "black" }
         Flickable {
           anchors.fill: parent
@@ -723,7 +723,7 @@ Rectangle {
                     width: listArea.width
                     height: 96 * root.u
                     // an aisle name
-                    Text { visible: modelData.kind === "group"; anchors { left: parent.left; bottom: parent.bottom; bottomMargin: 12 * root.u }
+                    Text { textFormat: Text.PlainText; visible: modelData.kind === "group"; anchors { left: parent.left; bottom: parent.bottom; bottomMargin: 12 * root.u }
                            text: modelData.text.toUpperCase(); font.pixelSize: 24 * root.u; font.bold: true
                            font.letterSpacing: 2 * root.u; color: "black" }
                     Rectangle { visible: modelData.kind === "group"; anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -734,14 +734,14 @@ Rectangle {
                                 width: 52 * root.u; height: 52 * root.u; radius: 6 * root.u
                                 border.width: 3 * root.u; border.color: "black"
                                 color: (modelData.checked || modelData.dim) ? "black" : "white"
-                                Text { anchors.centerIn: parent; visible: !!(modelData.checked || modelData.dim)
+                                Text { textFormat: Text.PlainText; anchors.centerIn: parent; visible: !!(modelData.checked || modelData.dim)
                                        text: "✓"; color: "white"; font.pixelSize: 40 * root.u; font.bold: true } }
-                    Text { id: detail; visible: modelData.kind === "item" && !!modelData.detail
+                    Text { id: detail; textFormat: Text.PlainText; visible: modelData.kind === "item" && !!modelData.detail
                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                            width: visible ? Math.min(implicitWidth, parent.width * 0.4) : 0
                            text: modelData.detail || ""; font.pixelSize: 26 * root.u; color: "#707070"
                            elide: Text.ElideRight; horizontalAlignment: Text.AlignRight }
-                    Text { id: name; visible: modelData.kind !== "group"
+                    Text { id: name; textFormat: Text.PlainText; visible: modelData.kind !== "group"
                            anchors { left: parent.left; leftMargin: (modelData.kind === "item" ? 76 : 0) * root.u
                                      right: detail.left
                                      rightMargin: 16 * root.u; verticalCenter: parent.verticalCenter }
@@ -769,7 +769,7 @@ Rectangle {
             visible: !root.scrolling && root.pageCount > 1
             Button { label: "<"; size: 34; width: 100 * root.u; opacity: root.page > 0 ? 1 : 0.3
                      onTapped: if (root.page > 0) root.page -= 1 }
-            Text { anchors.verticalCenter: parent.verticalCenter; text: (root.page + 1) + " / " + root.pageCount
+            Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: (root.page + 1) + " / " + root.pageCount
                    font.pixelSize: 30 * u; color: "black" }
             Button { label: ">"; size: 34; width: 100 * root.u; opacity: root.page < root.pageCount - 1 ? 1 : 0.3
                      onTapped: if (root.page < root.pageCount - 1) root.page += 1 }
@@ -786,7 +786,7 @@ Rectangle {
         visible: count > 1
         Button { label: "<"; size: 34; width: 100 * root.u; opacity: pager.current > 0 ? 1 : 0.3
                  onTapped: if (pager.current > 0) pager.turned(pager.current - 1) }
-        Text { anchors.verticalCenter: parent.verticalCenter; text: (pager.current + 1) + " / " + pager.count
+        Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; text: (pager.current + 1) + " / " + pager.count
                font.pixelSize: 30 * root.u; color: "black" }
         Button { label: ">"; size: 34; width: 100 * root.u; opacity: pager.current < pager.count - 1 ? 1 : 0.3
                  onTapped: if (pager.current < pager.count - 1) pager.turned(pager.current + 1) }
@@ -823,10 +823,10 @@ Rectangle {
                          Repeater { model: 3; Rectangle { width: 44 * root.u; height: 5 * root.u; color: "black" } } }
                 MouseArea { anchors.fill: parent; onClicked: { root.closeKeyboard(); root.menuOpen = !root.menuOpen; } }
             }
-            Text { id: viewName; anchors { left: menuButton.right; leftMargin: 20 * u; verticalCenter: parent.verticalCenter }
+            Text { textFormat: Text.PlainText; id: viewName; anchors { left: menuButton.right; leftMargin: 20 * u; verticalCenter: parent.verticalCenter }
                    width: Math.min(implicitWidth, parent.width * 0.42); elide: Text.ElideRight
                    text: root.viewTitle; font.pixelSize: 36 * u; font.bold: true; color: "black" }
-            Text { id: viewCount; anchors { left: viewName.right; leftMargin: 12 * u; verticalCenter: parent.verticalCenter }
+            Text { textFormat: Text.PlainText; id: viewCount; anchors { left: viewName.right; leftMargin: 12 * u; verticalCenter: parent.verticalCenter }
                    text: root.library ? root.library.count : ""; font.pixelSize: 30 * u; color: "#707070" }
             Field { anchors { left: viewCount.right; leftMargin: 20 * u; right: parent.right; verticalCenter: parent.verticalCenter }
                     value: root.searching ? root.typed : root.libQuery; active: root.searching; hint: "Search"
@@ -839,7 +839,7 @@ Rectangle {
             anchors { top: libTop.bottom; topMargin: 16 * u; left: parent.left; right: parent.right
                       bottom: libFooter.top; bottomMargin: root.typing ? keyboard.height - libFooter.height - 28 * u : 0 }
             Rectangle { anchors { top: parent.top; left: parent.left; right: parent.right } height: 2 * u; color: "black" }
-            Text {
+            Text { textFormat: Text.PlainText
                 visible: root.libRecipes.length === 0
                 anchors.centerIn: parent; width: parent.width; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
                 font.pixelSize: 32 * u; color: "black"
@@ -861,9 +861,9 @@ Rectangle {
                         Column {
                             anchors { left: thumb.right; leftMargin: 24 * root.u; right: parent.right; verticalCenter: parent.verticalCenter }
                             spacing: 6 * root.u
-                            Text { width: parent.width; text: modelData.name; font.pixelSize: 32 * root.u; font.bold: true
+                            Text { textFormat: Text.PlainText; width: parent.width; text: modelData.name; font.pixelSize: 32 * root.u; font.bold: true
                                    color: "black"; elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.Wrap }
-                            Text { width: parent.width; elide: Text.ElideRight; font.pixelSize: 24 * root.u; color: "#606060"
+                            Text { textFormat: Text.PlainText; width: parent.width; elide: Text.ElideRight; font.pixelSize: 24 * root.u; color: "#606060"
                                    text: (modelData.rating ? root.stars(modelData.rating) + "   " : "") + modelData.category }
                         }
                         Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -896,11 +896,11 @@ Rectangle {
         width: parent ? parent.width : 0; height: visible ? 88 * root.u : 0
         Rectangle { visible: menuRow.chosen; width: 8 * root.u; height: parent.height - 20 * root.u
                     anchors.verticalCenter: parent.verticalCenter; color: "black" }
-        Text { anchors { left: parent.left; leftMargin: (28 + 36 * menuRow.depth) * root.u; right: parent.right; verticalCenter: parent.verticalCenter }
+        Text { textFormat: Text.PlainText; anchors { left: parent.left; leftMargin: (28 + 36 * menuRow.depth) * root.u; right: parent.right; verticalCenter: parent.verticalCenter }
                text: menuRow.label; elide: Text.ElideRight; font.pixelSize: 32 * root.u; font.bold: menuRow.chosen; color: "black" }
         MouseArea { anchors.fill: parent; onClicked: menuRow.tapped() }
     }
-    component MenuLabel: Text {
+    component MenuLabel: Text { textFormat: Text.PlainText
         width: parent ? parent.width : 0; height: visible ? 72 * root.u : 0; verticalAlignment: Text.AlignBottom
         leftPadding: 28 * root.u; bottomPadding: 10 * root.u
         font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060"
@@ -983,14 +983,14 @@ Rectangle {
                 id: headText
                 anchors { left: bigPhoto.visible ? bigPhoto.right : parent.left; leftMargin: bigPhoto.visible ? 28 * u : 0; right: parent.right }
                 spacing: 10 * u
-                Text { width: parent.width; text: recipeView.r.name || ""; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+                Text { textFormat: Text.PlainText; width: parent.width; text: recipeView.r.name || ""; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                        font.pixelSize: 40 * u; font.bold: true; color: "black" }
-                Text { visible: !!recipeView.r.rating; text: root.stars(recipeView.r.rating || 0); font.pixelSize: 32 * u; color: "black" }
-                Text { visible: !!recipeView.r.source; width: parent.width; elide: Text.ElideRight
+                Text { textFormat: Text.PlainText; visible: !!recipeView.r.rating; text: root.stars(recipeView.r.rating || 0); font.pixelSize: 32 * u; color: "black" }
+                Text { textFormat: Text.PlainText; visible: !!recipeView.r.source; width: parent.width; elide: Text.ElideRight
                        text: recipeView.r.source || ""; font.pixelSize: 26 * u; color: "#606060" }
-                Text { width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 26 * u; color: "#606060"
+                Text { textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 26 * u; color: "#606060"
                        text: (recipeView.r.cookbook || "") + " > " + (recipeView.r.categories || []).join(", ") }
-                Text {
+                Text { textFormat: Text.PlainText
                     width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 26 * u; color: "black"
                     readonly property var parts: {
                         var p = [], r = recipeView.r;
@@ -1044,7 +1044,7 @@ Rectangle {
                         // a highlighted step: a light grey fill with a thick black left edge
                         Rectangle { visible: row.lit; anchors.fill: parent; color: "#e6e6e6"
                                     Rectangle { width: 8 * root.u; height: parent.height; color: "black" } }
-                        Text { visible: modelData.kind === "step"
+                        Text { textFormat: Text.PlainText; visible: modelData.kind === "step"
                                anchors { left: parent.left; leftMargin: 20 * root.u; top: body.top }
                                text: modelData.n || ""; font.pixelSize: 32 * root.u; font.bold: true; color: "black" }
                         Text {
@@ -1079,7 +1079,7 @@ Rectangle {
             Pager { visible: !root.scrolling && recipeBody.pageCount > 1
                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                     current: root.recipePage; count: recipeBody.pageCount; onTurned: (to) => root.recipePage = to }
-            Text { anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            Text { textFormat: Text.PlainText; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                    text: root.recipeTab === "ingredients" ? "Tap an ingredient to cross it off" : "Tap a step to highlight it"
                    font.pixelSize: 24 * u; color: "#909090" }
         }
@@ -1095,15 +1095,15 @@ Rectangle {
         Column {
             anchors { fill: parent; margins: 28 * u; topMargin: 48 * u }
             spacing: 56 * u
-            Text { text: "Settings"; font.pixelSize: 40 * u; font.bold: true; color: "black" }
+            Text { textFormat: Text.PlainText; text: "Settings"; font.pixelSize: 40 * u; font.bold: true; color: "black" }
             Choice { question: "Ticked grocery items"; first: "Stay in place"; second: "Go to the bottom"
                      secondChosen: root.tickedLast; onPicked: (second) => root.choose("tickedLast", second) }
             Choice { question: "Long lists"; first: "Pages"; second: "Scroll"
                      secondChosen: root.scrolling; onPicked: (second) => root.choose("scrolling", second) }
-            Text { visible: !root.store; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 24 * u; color: "#707070"
+            Text { textFormat: Text.PlainText; visible: !root.store; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 24 * u; color: "#707070"
                    text: "These choices last until the app closes. To keep them, set tickedLast and scrolling in config.qml." }
             Button { label: "Done"; strong: true; width: parent.width; onTapped: root.choosing = false }
-            Text { text: "rMPaprika " + root.appVersion; font.pixelSize: 24 * u; color: "#707070" }
+            Text { textFormat: Text.PlainText; text: "rMPaprika " + root.appVersion; font.pixelSize: 24 * u; color: "#707070" }
         }
     }
 
