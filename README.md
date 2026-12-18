@@ -8,145 +8,133 @@
 <p align="center">
   <a href="https://github.com/MaymiPR/rMPaprika/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MaymiPR/rMPaprika?color=C2301C&label=release"></a>
   <a href="https://github.com/MaymiPR/rMPaprika/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MaymiPR/rMPaprika/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/MaymiPR/rmfakecloud-rs"><img alt="Server: rmfakecloud-rs" src="https://img.shields.io/badge/server-rmfakecloud--rs-4a1710"></a>
-  <img alt="reMarkable software: 3.29" src="https://img.shields.io/badge/reMarkable%20software-3.29-4a1710">
-  <img alt="Tested on: Paper Pro Move" src="https://img.shields.io/badge/tested%20on-Paper%20Pro%20Move-4a1710">
+  <img alt="Tested on: Paper Pro Move, software 3.29.1" src="https://img.shields.io/badge/tested%20on-Paper%20Pro%20Move%2C%203.29.1-4a1710">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPL--3.0-C2301C"></a>
   <a href="https://claude.com/claude-code"><img alt="Built with Claude Code" src="https://img.shields.io/badge/built%20with-Claude%20Code-D97757?logo=claude&logoColor=white"></a>
 </p>
 
 # rMPaprika
 
-Puts the pantry and the grocery lists of Paprika 4 on a reMarkable, through [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs),
-a server you run yourself. Tick items, move them between pantry and groceries, add new ones to a grocery list or the pantry, and see changes from
-your phone arrive by themselves.
-
-**Tested on the reMarkable Paper Pro Move only.** rMPaprika has not been run on any other model.
+Your Paprika 4 pantry and grocery lists on a reMarkable tablet: tick, move and add items on the tablet, and see your
+phone's changes arrive by themselves. An app for AppLoad or the reMarkable's own sidebar, served by the Paprika
+integration of [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs), a server you run yourself.
 
 <p align="center">
-  <img src="docs/screenshots/hero.png" alt="The pantry in the rMPaprika app on the reMarkable" width="60%">
+  <img src="docs/screenshots/hero.png" width="45%"
+    alt="The rMPaprika app on a reMarkable Paper Pro Move: a made-up grocery list of eight items by aisle, with the box to add an item">
 </p>
 
-| Part | What it is |
-|---|---|
-| **[rMPaprika](remarkable/rmpaprika)** (this repository) | The app, for [AppLoad](https://github.com/asivery/rm-appload): one QML file, no compiled program. It holds no data and no rules, and talks only to the server |
-| **[rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs)** | The server: a self-hosted cloud for the reMarkable whose Paprika integration holds the Paprika login and offers the lists to the app |
+This repository holds the app: one QML file and its icons, with no compiled program. The server part lives in
+rmfakecloud-rs, which keeps the Paprika login, talks to Paprika and offers the lists to the app. The app holds no
+data and no rules of its own.
 
-> rMPaprika is an independent project. It is not affiliated with, endorsed by or sponsored by reMarkable AS or by
-> Hindsight Labs, the makers of Paprika. Their names are theirs and only say what the project connects. Paprika has
-> no official API: the server uses the sync addresses the Paprika apps use, as the community has documented them, so
-> it can stop working when Paprika changes them. Changing a reMarkable this way is at your own risk.
+> **Tested on a reMarkable Paper Pro Move, software 3.29.1,** with rmfakecloud-rs on a Raspberry Pi 5 and Paprika 4.
+> Not tested: any other model or software version.
 
-## How it was built
-
-rMPaprika is made with Claude (Anthropic's AI): the code and this documentation. Every release runs on the
-maintainer's own devices before it is published; the [compatibility table](#compatibility) lists them.
+rMPaprika is an independent project. It is not affiliated with, endorsed by or sponsored by reMarkable AS or Hindsight
+Labs, the makers of Paprika; their names only say what it connects. Paprika has no official API: the server uses the
+sync addresses of the Paprika apps, so it can stop working when Paprika changes them. Changing a reMarkable this way
+is at your own risk.
 
 ## Features
 
-- **Pantry and grocery lists on the reMarkable**, by aisle, in the order Paprika shows them.
-- **Tick, move, remove.** Tick a grocery as bought or a pantry item as out of stock; move the out-of-stock items to
-  the groceries, or the bought ones to the pantry, with one tap.
-- **Add to a grocery list or the pantry.** The box above the list takes one item after another, each filed under
-  its aisle.
-- **Recipes to cook from.** The recipe library with its views, categories, search and sort, and each recipe with
-  its ingredients and directions. Cross off ingredients and highlight the step you are on. The recipes are read
-  only.
-- **Changes arrive by themselves.** An edit on your phone shows on the reMarkable without a tap, and the other way
-  round.
-- **Gentle on Paprika.** The server asks Paprika often only while the app is open, and slows down when Paprika asks
-  it to.
-- **Your login stays on your server.** The reMarkable holds only the address of your server and a token for it.
-
-## Quick start
-
-rMPaprika needs a reMarkable in developer mode with [xovi](https://github.com/asivery/rm-xovi-extensions) and
-[AppLoad](https://github.com/asivery/rm-appload), a Paprika account with cloud sync, and a running
-[rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs).
-[docs/INSTALL.md](docs/INSTALL.md) has every step with its check; in short:
-
-1. **Server.** In the web app of rmfakecloud-rs: **Integrations**, **Add integration**, **Paprika**, with the login of
-   the Paprika account.
-2. **Files.** Its Paprika page offers the app's zip, `rmpaprika-<version>-remarkable.zip` (also on the
-   [latest release](https://github.com/MaymiPR/rMPaprika/releases/latest)), and the app's settings file `config.qml`
-   with the server's address and a token.
-3. **reMarkable.** With the tablet linked to the server (**Devices**, **Link**), **Install** beside **rMPaprika app**
-   on the page's **The app on the reMarkable** does it with one button. Otherwise the page's commands put the
-   `rmpaprika` folder into `/home/root/xovi/exthome/appload/` and `config.qml` into `/home/root/.config/rmpaprika/`.
-
-Each release lists SHA-256 checksums in `SHA256SUMS.txt`, and its files carry GitHub build provenance attestations
-(`gh attestation verify <file> --repo MaymiPR/rMPaprika`), so a download can be checked.
-
-## Usage
-
-- **Open the app** from AppLoad's list on the reMarkable, or on reMarkable software 3.29.1 from the entry
-  **Paprika** in the reMarkable's sidebar ([docs/INSTALL.md](docs/INSTALL.md)). The pantry and each grocery list are a
-  tab.
-- **Tick** an item with a tap. A ticked grocery is bought; a ticked pantry item is out of stock.
-- **Move** with the row at the top of a list: out-of-stock items to the groceries, bought items to the pantry. **Remove**
-  beside it deletes the ticked items instead.
-- **Add** with the **+ Add item** box above the pantry or a grocery list: type the item and tap **Add to ...**. The
-  box stays open for the next item; **Done** closes it.
-- **Hold** an item to rename it, change its quantity or delete it.
-- **Recipes** is the first tab. The menu button opens the views, the categories and the sort; the box beside the
-  view's name searches. Tap a recipe to open it, then **Ingredients** or **Directions**. A tap crosses an ingredient
-  off or highlights a step, and the reMarkable keeps it for the next time.
-- **Favorite**, **Pin** and **Edit** under a recipe's name:
-  - Edit changes the rating, the times, the notes and the categories;
-  - holding an ingredient line or a step changes or removes it;
-  - each change is saved to Paprika at once;
-  - pinned recipes have their own view in the side menu.
-- **Add to groceries** beside it: the recipe's lines by aisle, with what the pantry has in stock or the list has
-  already unticked, onto the list you choose. The lines go on as scaled and converted.
-- **Scale & Convert** above the ingredients: ¼ to 4 times, or a typed scale such as 1.5 or 50%, and the units as
-  written, US or metric. The server does the arithmetic; the recipe in Paprika stays as it is.
-- **Cook** with **Start cooking** above the directions: one step at a time, with **Previous** and **Next** and what
-  the step uses. A time in a step ("12 minutes") is underlined; tap it to start a timer. Timers show at the bottom;
-  tap them to pause or remove one. When one ends, the screen turns black and white three times and shows a card
-  until **OK**. The reMarkable has no sound.
-- **Settings** (the gear): ticked items last, and scrolling instead of pages.
+- **Pantry and grocery lists**, one tab each, by aisle in Paprika's order.
+- **Tick, move, remove.** A ticked grocery is bought, a ticked pantry item is out of stock; one tap moves them to the
+  other side, two taps delete them.
+- **Add items** to the pantry or a grocery list from a box above it, one after another, each under its aisle.
+- **Recipes to cook from.** The library with its views, categories, search and sort; each recipe with its
+  ingredients and directions. Cross off ingredients and highlight the step you are on.
+- **Scale, groceries and small edits.** Scale and convert a recipe, put its lines on a grocery list, and change
+  its rating, times, notes, categories, favourite or pin from the tablet.
+- **Cook mode and timers.** One step at a time with what it uses; a time in a step starts a timer, and the screen
+  flashes when it ends.
+- **Live.** A change on your phone shows on the reMarkable without a tap, and the other way round.
+- **Your login stays on your server.** The tablet holds your server's address and a token, never the Paprika
+  password. The server asks Paprika often only while the app is open, and backs off when Paprika asks it to.
 
 | Ticking and moving | Settings |
 |---|---|
-| <img src="docs/screenshots/remarkable-groceries.png" alt="A grocery list with three items ticked and the row that moves them to the pantry" width="260"> | <img src="docs/screenshots/remarkable-settings.png" alt="The settings screen: ticked items stay in place or go to the bottom, long lists as pages or scrolling" width="260"> |
+| <img src="docs/screenshots/placeholder.svg" width="260" alt="Placeholder, not a screenshot yet: a grocery list with items ticked and the row that moves them to the pantry"> | <img src="docs/screenshots/remarkable-settings.png" width="260" alt="The settings screen: ticked grocery items stay in place or go to the bottom; long lists as pages or scrolling"> |
 
-## Compatibility
+## Quick start
 
-A combination is listed once it has run on a device. The Paper Pro Move is the only model it has run on; on another model, expect to find out
-yourself what works.
+You need a reMarkable in developer mode with [xovi](https://github.com/asivery/rm-xovi-extensions) and
+[AppLoad](https://github.com/asivery/rm-appload), a Paprika 4 account with cloud sync, and a running
+[rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs).
 
-| reMarkable | reMarkable software | AppLoad through | Server | Paprika |
-|---|---|---|---|---|
-| reMarkable Paper Pro Move | 3.29.1.0 | xovi | rmfakecloud-rs on a Raspberry Pi 5 (arm64) | Paprika 4 |
+1. In the rmfakecloud-rs web app: **Integrations**, **Add integration**, **Paprika**, with your Paprika login.
+2. On its Paprika page, under **The app on the reMarkable**: with the tablet linked (**Devices**, **Link**), choose
+   **Install** beside **rMPaprika app**. Without the link, download the app's zip and `config.qml` there and copy
+   them as the page shows.
+3. On the reMarkable, open **rMPaprika** in AppLoad, or on software 3.29.1 install the sidebar entry instead and
+   open **Paprika** in the sidebar. Keep one of the two, never both.
 
-## Building from source
+[docs/INSTALL.md](docs/INSTALL.md) has every step with its check, the copy commands, the sidebar entry and updating.
+Each release lists checksums in `SHA256SUMS.txt` and carries build attestations
+(`gh attestation verify <file> --repo MaymiPR/rMPaprika`).
 
-Qt 6's `rcc` packs the app. The command, and the API the app speaks, are in the [build guide](docs/BUILDING.md).
+## Usage
+
+- **Open** the app from AppLoad, or on software 3.29.1 from **Paprika** in the reMarkable's sidebar
+  ([the sidebar entry](docs/INSTALL.md#the-sidebar-entry-instead-of-appload)).
+- **Tap** an item to tick it. The row at the top of a list moves the ticked items; **Remove** beside it deletes them
+  after a second tap.
+- **+ Add item** above a list: type, tap **Add to ...**, and go on with the next; **Done** closes the box.
+- **Hold** an item to rename it, change its quantity or delete it.
+- **Recipes** is the first tab: the menu button opens the views, categories and sort, the box beside the view's
+  name searches. Open a recipe, then **Ingredients** or **Directions**; a tap crosses an ingredient off or
+  highlights a step.
+- **Favorite**, **Pin** and **Edit** under a recipe's name. Edit changes the rating, the times, the notes and the
+  categories; holding an ingredient line or a step changes or removes it. Each change is saved to Paprika at once.
+- **Add to groceries** beside them: the recipe's lines by aisle, with what the pantry has in stock or the list has
+  already unticked, onto the list you choose, as scaled and converted.
+- **Scale & Convert** above the ingredients: ¼ to 4 times or a typed scale, and the units as written, US or metric.
+  The recipe in Paprika stays as it is.
+- **Start cooking** above the directions shows one step at a time with **Previous** and **Next**. Tap an underlined
+  time to start a timer; timers show at the bottom, tap one to pause or remove it.
+- **The gear** opens the settings: ticked items to the bottom, and scrolling instead of pages.
+
+## Configuration
+
+The app reads `/home/root/.config/rmpaprika/config.qml`, which the server's Paprika page writes for you:
+
+| Setting | Holds |
+|---|---|
+| `url` | Your rmfakecloud-rs address followed by `/paprika` |
+| `token` | The token the Paprika page made for the app; a new one ends the old one |
+| `tickedLast`, `scrolling` | Starting values for the two settings; a choice made in the app wins |
+
+How often the server asks Paprika, and an address to call after each good check, are set on the server's Paprika
+page ([its guide](https://github.com/MaymiPR/rmfakecloud-rs/blob/main/docs/usage/paprika.md)).
+
+## Documentation
+
+| Document | For |
+|---|---|
+| [docs/INSTALL.md](docs/INSTALL.md) | Every install step with its check, the sidebar entry, updating, when a check fails |
+| [docs/BUILDING.md](docs/BUILDING.md) | Building the app with Qt 6's `rcc`, and the API it speaks |
+| [CHANGELOG.md](CHANGELOG.md) | Changes per version |
+| [SECURITY.md](SECURITY.md) | What the app protects, and how to report a weakness |
+
+## How it was built
+
+The app and this documentation are made with Claude (Anthropic's AI). Every release runs on the maintainer's own
+reMarkable before it is published.
 
 ## Contributing
 
-Found a bug? Open an [issue](https://github.com/MaymiPR/rMPaprika/issues/new/choose) with the part, its version and
-the reMarkable's software version. To change the code, read [CONTRIBUTING.md](CONTRIBUTING.md) for the local check and
-the release steps. Changes per version are in [CHANGELOG.md](CHANGELOG.md).
+Found a bug? Open an [issue](https://github.com/MaymiPR/rMPaprika/issues/new/choose) with the app's version (on its
+settings screen), your reMarkable's software version and the server's version. To change the code, read
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Security
 
-**What it protects.** The app on the reMarkable holds a token for your server, never the Paprika password. The token
-is kept in a file only the tablet's own user can read.
-
-**What it does not.** Every tap writes to your real Paprika account, and Paprika has no undo for it. The server
-(rmfakecloud-rs) keeps the Paprika login in its data folder so it can sync: whoever can read that folder has it
-([its README](https://github.com/MaymiPR/rmfakecloud-rs#security)). A mod on the reMarkable runs as root and can read
-the token.
-
-**What you do.** Install the app from the server's Paprika page or from this project's releases only.
-
-A way to read the token, or to make the app run something from the content of a list, is a security bug. Please
-report it privately, as described in [SECURITY.md](SECURITY.md), not in a public issue.
+The tablet holds a token for your server in a file only its own user can read; the server keeps the Paprika login
+([its README](https://github.com/MaymiPR/rmfakecloud-rs#security)). Every change in the app writes to your real
+Paprika account, and Paprika has no undo. A way to read the token, or to make the app run something from a list's
+content, is a security bug: report it privately as [SECURITY.md](SECURITY.md) describes, not in a public issue.
 
 ## License
 
-rMPaprika is open source under the [GNU Affero General Public License v3](LICENSE). [`.provenance`](.provenance)
-names every file that has an origin outside this repository.
-
-reMarkable and Paprika are names of their owners and are used only to say what the project connects.
+rMPaprika is free software under the [GNU Affero General Public License v3](LICENSE).
+[`.provenance`](.provenance) names every file that comes from outside this repository.
