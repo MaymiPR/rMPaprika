@@ -1,0 +1,13 @@
+# Dependabot opens a pull request when a dependency has a new version; CI tests it like any other change.
+# Minor and patch updates arrive together in one pull request, major updates one by one.
+# Options: https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+# The only package ecosystem here is the workflows' actions: the app is QML with no packages of its own.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        update-types: [minor, patch]
