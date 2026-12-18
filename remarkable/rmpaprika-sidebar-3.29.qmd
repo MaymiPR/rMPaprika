@@ -12,7 +12,9 @@
 ; /home/root/.config/rmpaprika/config.qml, as in the AppLoad build.
 ;
 ; The app is loaded only while it is open: nothing of it (no timer, no request) runs while the
-; file list shows, and closing it unloads it after it has stopped its timers and requests.
+; file list shows, and closing it unloads it after it has stopped its timers and requests. Twenty
+; seconds after xochitl starts, the app's file is compiled once in the background (nothing of it
+; is made), so its first open is as quick as a later one.
 ;
 ; Hook points are AppLoad's own on 3.29.1 (the Navigator's search Loader, the sidebar's
 ; integrations foldout), so the entry sits next to AppLoad's when both are installed. The journal says
@@ -54,6 +56,24 @@ AFFECT /qml/device/view/navigator/Navigator.qml
                     }
                 }
                 Component.onDestruction: shut()
+            }
+            // xochitl runs with the QML disk cache off, so the app is compiled at its first open: about three
+            // seconds. Compiled here off the interface thread a while after start, a tap finds it ready.
+            Timer {
+                id: _rmPaprikaWarm
+                property var app: null
+                property real since: 0
+                interval: 20000
+                running: true
+                repeat: false
+                onTriggered: {
+                    since = Date.now();
+                    app = Qt.createComponent("file:///home/root/.local/share/rmpaprika/rmpaprika.qml", Component.Asynchronous);
+                    if (app.status !== Component.Loading) console.log("rMPaprika: timing compiled at start, status " + app.status);
+                    else app.statusChanged.connect(function () {
+                        console.log("rMPaprika: timing compiled at start in " + (Date.now() - since) + " ms, status " + app.status);
+                    });
+                }
             }
             Connections {
                 target: _rmPaprikaView.item
