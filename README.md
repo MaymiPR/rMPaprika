@@ -44,6 +44,8 @@ is at your own risk.
 - **Add items** to the pantry or a grocery list from a box above it, one after another, each under its aisle.
 - **Recipes to cook from.** The library with its views, categories, search and sort; each recipe with its
   ingredients and directions. Cross off ingredients and highlight the step you are on.
+- **Scale, groceries and small edits.** Scale and convert a recipe, put its lines on a grocery list, and change
+  its rating, times, notes, categories, favourite or pin from the tablet.
 - **Cook mode and timers.** One step at a time with what it uses; a time in a step starts a timer, and the screen
   flashes when it ends.
 - **Live.** A change on your phone shows on the reMarkable without a tap, and the other way round.
@@ -82,6 +84,12 @@ Each release lists checksums in `SHA256SUMS.txt` and carries build attestations
 - **Recipes** is the first tab: the menu button opens the views, categories and sort, the box beside the view's
   name searches. Open a recipe, then **Ingredients** or **Directions**; a tap crosses an ingredient off or
   highlights a step.
+- **Favorite**, **Pin** and **Edit** under a recipe's name. Edit changes the rating, the times, the notes and the
+  categories; holding an ingredient line or a step changes or removes it. Each change is saved to Paprika at once.
+- **Add to groceries** beside them: the recipe's lines by aisle, with what the pantry has in stock or the list has
+  already unticked, onto the list you choose, as scaled and converted.
+- **Scale & Convert** above the ingredients: ¼ to 4 times or a typed scale, and the units as written, US or metric.
+  The recipe in Paprika stays as it is.
 - **Start cooking** above the directions shows one step at a time with **Previous** and **Next**. Tap an underlined
   time to start a timer; timers show at the bottom, tap one to pause or remove it.
 - **The gear** opens the settings: ticked items to the bottom, and scrolling instead of pages.
