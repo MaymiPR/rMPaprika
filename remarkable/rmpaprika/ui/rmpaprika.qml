@@ -797,7 +797,6 @@ Rectangle {
             if (showDescription) out.push({ kind: "para", text: esc(recipe.description) });
         }
         if (recipe.steps.length) out.push({ kind: "heading", text: "DIRECTIONS" });
-        if (cookSteps.length && cookStep < 0) out.push({ kind: "start", text: "" });
         var n = 0;
         for (var j = 0; j < recipe.steps.length; j++) {
             var st = recipe.steps[j];
@@ -1493,10 +1492,25 @@ Rectangle {
                      onTapped: root.recipeTab = "directions" }
         }
 
+        // the directions, not cooking yet: a row fixed above every page: Start cooking, and with a step highlighted
+        // Start at step N and Edit step (holding a step or a line edits it too)
+        Row {
+            id: cookRow
+            visible: root.recipeTab === "directions" && root.cookSteps.length > 0 && !root.cooking
+            anchors { top: recipeTabs.bottom; left: parent.left; margins: 28 * u; topMargin: 16 * u }
+            height: visible ? 96 * u : 0
+            spacing: 16 * u
+            Button { label: "Start cooking"; size: 30; onTapped: root.startCooking() }
+            Button { visible: root.litNumber > 0; label: "Start at step " + root.litNumber; size: 30
+                     onTapped: root.startCooking(root.recipe.marks.step) }
+            Button { visible: root.litNumber > 0; label: "Edit step"; size: 30
+                     onTapped: root.openLineEdit("step", root.recipe.marks.step) }
+        }
+
         // the tab's rows, a page at a time (or scrolling, as the settings choose)
         Flickable {
             id: recipeBody
-            anchors { top: recipeTabs.bottom; topMargin: 16 * u; left: parent.left; right: parent.right
+            anchors { top: cookRow.visible ? cookRow.bottom : recipeTabs.bottom; topMargin: 16 * u; left: parent.left; right: parent.right
                       leftMargin: 28 * u; rightMargin: 28 * u; bottom: recipeFooter.top }
             clip: true; interactive: root.scrolling
             contentHeight: recipeColumn.height
@@ -1523,7 +1537,7 @@ Rectangle {
                         readonly property bool struck: modelData.kind === "ingredient" && root.crossed(modelData.i)
                         readonly property bool small: modelData.kind === "heading" || modelData.kind === "toggle"
                         width: recipeColumn.width
-                        height: modelData.kind === "start" || modelData.kind === "scalebar" ? 120 * root.u
+                        height: modelData.kind === "scalebar" ? 120 * root.u
                               : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0)
                                 + (small ? 40 : 28) * root.u
                         // a highlighted step: a light grey fill with a thick black left edge
@@ -1540,18 +1554,6 @@ Rectangle {
                             }
                             onPressAndHold: if (modelData.kind !== "toggle") root.openLineEdit(modelData.kind, modelData.i)
                         }
-                        // at the top of the directions, never under the footer: Start cooking, and with a step highlighted
-                        // Start at step N and a quiet Edit step (holding a step or a line edits it too)
-                        Row { visible: modelData.kind === "start"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                              spacing: 16 * root.u
-                              Button { label: "Start cooking"; size: 30; onTapped: root.startCooking() }
-                              Button { visible: root.litNumber > 0; label: "Start at step " + root.litNumber; size: 30
-                                       onTapped: root.startCooking(root.recipe.marks.step) }
-                              Text { textFormat: Text.PlainText; visible: root.litNumber > 0; anchors.verticalCenter: parent.verticalCenter
-                                     text: "Edit step"; font.pixelSize: 26 * root.u; font.underline: true; color: "#404040"
-                                     leftPadding: 8 * root.u
-                                     MouseArea { anchors { fill: parent; margins: -20 * root.u }
-                                                 onClicked: root.openLineEdit("step", root.recipe.marks.step) } } }
                         Row { visible: modelData.kind === "scalebar"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                               spacing: 16 * root.u
                             Button { label: root.scaleLabel; size: 28; onTapped: { root.closeKeyboard(); root.groc = null; root.scaleOpen = true; } }
