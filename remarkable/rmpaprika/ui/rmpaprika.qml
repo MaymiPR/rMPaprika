@@ -584,11 +584,11 @@ Rectangle {
     }
 
     // ---------- small edits: saved to Paprika at once by the server, which answers with the recipe
-    function recipeEdit(field, value, i) {
+    function recipeEdit(field, value, i, was) {
         if (!recipe || editBusy) return;
         var uid = recipe.uid, sc = scaleOf[uid] || {};
         var body = { uid: uid, field: field, value: value, scale: sc.scale || "1", units: sc.units || "" };
-        if (i !== undefined) body.i = i;
+        if (i !== undefined) { body.i = i; body.was = was; }   // the server leaves a line alone that changed since
         editBusy = true;
         call("POST", "/api/recipe/edit", body, 40, function (status, data) {
             editBusy = false;
@@ -605,9 +605,9 @@ Rectangle {
         if (!asWritten) { problem = "Set the scale to 1 and the units to As written to edit a line."; return; }
         closeKeyboard();
         var t;
-        if (kind === "ingredient") { var g = recipe.ingredients[i]; t = (g.qty ? g.qty + " " : "") + g.text; }
+        if (kind === "ingredient") { var g = recipe.ingredients[i]; t = g.line || ((g.qty ? g.qty + " " : "") + g.text); }
         else t = recipe.steps[i].text;
-        recEdit = { field: kind, i: i, label: kind === "ingredient" ? "Ingredient line" : "Step" };
+        recEdit = { field: kind, i: i, was: t, label: kind === "ingredient" ? "Ingredient line" : "Step" };
         typed = t; typing = true;
     }
     function openTextEdit(field, label, now) {       // notes and times, from the Edit sheet
@@ -620,13 +620,13 @@ Rectangle {
         if (!e) return;
         if ((e.field === "ingredient" || e.field === "step") && !t) return;   // removing takes its own button
         closeKeyboard();
-        recipeEdit(e.field, t, e.i);
+        recipeEdit(e.field, t, e.i, e.was);
     }
     function removeLine() {                          // two taps, like Delete item
         if (!confirmDelete) { confirmDelete = true; forget.restart(); return; }
         var e = recEdit;
         closeKeyboard();
-        recipeEdit(e.field, "", e.i);
+        recipeEdit(e.field, "", e.i, e.was);
     }
     function toggleCategory(uid) {
         var now = (recipe.categoryUids || []).slice(), at = now.indexOf(uid);
