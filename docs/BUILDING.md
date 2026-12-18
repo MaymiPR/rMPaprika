@@ -47,9 +47,12 @@ the token its Paprika page made for the app.
 | `GET /api/recipe/<uid>` | One recipe without markup: its ingredients and steps as rows, and what is crossed off and highlighted |
 | `GET /api/photo/<uid>?size=s` | A recipe's photo as a greyscale PNG data address: `s` for the library, `l` for the recipe |
 | `POST /api/recipe/mark` `{"uid", "ingredient" or "step"}` | Cross an ingredient off or on, or highlight a step. Kept on the server, never sent to Paprika |
+| `GET /api/timers` | The timers, each with `left`: milliseconds left as of the answer (0 or less: done) |
+| `POST /api/timers/add` `{"name", "recipe", "step", "seconds"}` | A new timer, paused. `start`, `pause`, `remove` take `{"id"}`; `set` takes `{"id", "seconds"}`. Each answers with every timer |
 
 Changes show in the next `state` at once and are sent to Paprika together a moment later. The recipes are read
-only; `state` carries `recipes.version`, which moves when they change.
+only; `state` carries `recipes.version`, which moves when they change, and `timers.version` likewise. A recipe's
+steps carry `pieces` (plain text and durations with their `seconds`) and `uses` (the ingredients a step names).
 
 ## The local check
 
