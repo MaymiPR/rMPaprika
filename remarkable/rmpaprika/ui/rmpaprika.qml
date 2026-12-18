@@ -28,7 +28,7 @@ Rectangle {
     function unloading() {
         if (!alive) return;
         alive = false;
-        again.stop(); retry.stop(); forget.stop(); photoSoon.stop();
+        again.stop(); retry.stop(); forget.stop(); photoSoon.stop(); photoDraw.stop();
         if (keepSoon.running) { keepSoon.stop(); keepSoon.triggered(); }   // the lists as they are now, for next time
         var open = requests;
         requests = [];
@@ -501,6 +501,7 @@ Rectangle {
             if (status === 200 && data && data.recipes) {
                 library = data;
                 stampOnce("recipe library shown");
+                if (recipesTapped) { stamp("recipe library shown after the Recipes tab", recipesTapped); recipesTapped = 0; }
                 if (libPage >= libPageCount) libPage = libPageCount - 1;
                 photosLater(libShown, "s");
                 remember("library", q, data, 4);
@@ -512,6 +513,23 @@ Rectangle {
     function photosLater(list, size) { photoQueue = photoQueue.concat([[list, size]]); photoSoon.restart(); }
     Timer { id: photoSoon; interval: 250; repeat: false
             onTriggered: { var q = root.photoQueue; root.photoQueue = []; for (var i = 0; i < q.length; i++) root.fetchPhotos(q[i][0], q[i][1]); } }
+    // photos that arrived, drawn together: one redraw of the page instead of one for each photo
+    property var photoArrived: ({})
+    property real photoFirstAsked: 0
+    property real recipesTapped: 0                   // for the timing line: when the Recipes tab was tapped
+    function photoIn(key, data) {
+        photoArrived[key] = data;
+        photoDraw.restart();
+    }
+    Timer { id: photoDraw; interval: 120; repeat: false
+            onTriggered: {
+                var copy = Object.assign({}, root.photos), n = 0;
+                for (var k in root.photoArrived) { copy[k] = root.photoArrived[k]; n++; }
+                root.photoArrived = ({});
+                root.photos = copy;
+                if (root.photoFirstAsked) root.stamp(n + " photo(s) shown", root.photoFirstAsked);
+                root.photoFirstAsked = 0;
+            } }
     function fetchPhotos(list, size) {               // the photos of what is on the page, each asked for once
         var asked = photoAsked;
         if (Object.keys(asked).length > 120) { photos = ({}); asked = ({}); }
@@ -520,15 +538,12 @@ Rectangle {
             var key = list[i].uid + "/" + size;
             if (asked[key]) continue;
             asked[key] = true;
-            (function (key, uid, asked) {
+            if (!photoFirstAsked) photoFirstAsked = Date.now();
+            (function (key, uid) {
                 call("GET", "/api/photo/" + encodeURIComponent(uid) + "?size=" + size, null, 30, function (status, data) {
-                    if (status !== 200 || !data || !data.data) return;
-                    var copy = Object.assign({}, photos);
-                    copy[key] = data.data;
-                    photos = copy;
-                    if (key.slice(-2) === "/l") stamp("recipe photo shown", asked);
+                    if (status === 200 && data && data.data) photoIn(key, data.data);
                 });
-            })(key, list[i].uid, Date.now());
+            })(key, list[i].uid);
         }
         photoAsked = asked;
     }
@@ -551,7 +566,7 @@ Rectangle {
     readonly property int libPerPage: Math.max(2, Math.floor(libList.height / (136 * u)))
     readonly property int libPageCount: Math.max(1, Math.ceil(libRecipes.length / libPerPage))
     readonly property var libShown: libRecipes.slice(libPage * libPerPage, (libPage + 1) * libPerPage)
-    onLibShownChanged: if (recipesMode) fetchPhotos(libShown, "s")
+    onLibShownChanged: if (recipesMode) photosLater(libShown, "s")
 
     // scale and units: the server answers with the lines scaled and converted
     function recipeQuery(uid) {
@@ -1003,7 +1018,7 @@ Rectangle {
             id: tabRow
             spacing: 14 * u
             Button { visible: root.hasRecipes; label: "Recipes"; strong: root.recipesMode; size: 30
-                     onTapped: { root.recipe = null; root.currentKey = "recipes"; } }
+                     onTapped: { root.recipesTapped = Date.now(); root.recipe = null; root.currentKey = "recipes"; } }
             Repeater {
                 model: root.sections
                 Button { label: root.tabLabel(modelData); strong: modelData.key === root.currentKey; size: 30
