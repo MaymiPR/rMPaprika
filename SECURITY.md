@@ -11,6 +11,10 @@ out your own host names, addresses, logins and tokens.
 
 Fixes go into the next release; only the latest release is supported.
 
+After a report: an answer within 7 days, and a fix or a plan within 30. A fix is released before its details are
+made public; the advisory then names the fixed version and credits the reporter, if they want that. How a fix is
+made is in [CONTRIBUTING.md](https://github.com/MaymiPR/rmfakecloud-rs/blob/main/CONTRIBUTING.md#security-fixes).
+
 Every release lists its files in `SHA256SUMS.txt` and carries GitHub build provenance attestations
 (`gh attestation verify <file> --repo MaymiPR/rMPaprika`). No other download location is the project's. The image
 `ghcr.io/maymipr/rmpaprika` held the project's own server up to 1.0.0-rc.1 and gets no further versions.
