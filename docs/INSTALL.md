@@ -75,7 +75,8 @@ phone. On the Paprika page, the guide is marked done.
 ## The sidebar entry, instead of AppLoad
 
 On reMarkable software 3.29.1 the app can open from an entry **Paprika** in the reMarkable's own sidebar, below the
-integrations, with no AppLoad. It needs xovi with qt-resource-rebuilder, and the settings file of Step 3. The
+integrations, with no AppLoad. It is the default there, and it replaces the AppLoad copy: keep one of the two, so the
+tablet never shows two copies of the app at different versions. It needs xovi with qt-resource-rebuilder, and the settings file of Step 3. The
 release's `rmpaprika-<version>-sidebar.zip` holds a folder `rmpaprika` and the patch `rmpaprika-sidebar-3.29.qmd`.
 Unzip it and, in that folder, run:
 
@@ -83,10 +84,10 @@ Unzip it and, in that folder, run:
 ssh root@10.11.99.1 "mkdir -p /home/root/.local/share /home/root/xovi/exthome/qt-resource-rebuilder"
 scp -r rmpaprika root@10.11.99.1:/home/root/.local/share/
 scp rmpaprika-sidebar-3.29.qmd root@10.11.99.1:/home/root/xovi/exthome/qt-resource-rebuilder/
-ssh root@10.11.99.1 /home/root/xovi/start
+ssh root@10.11.99.1 "rm -rf /home/root/xovi/exthome/appload/rmpaprika && /home/root/xovi/start"
 ```
 
-The last command restarts the reMarkable's interface with the patch.
+The last command removes the AppLoad copy, if there is one, and restarts the reMarkable's interface with the patch.
 
 **Check:** the sidebar (the menu button at the top left) shows **Paprika**; it opens the lists over the file list, and
 the app's X brings the file list back as it was.

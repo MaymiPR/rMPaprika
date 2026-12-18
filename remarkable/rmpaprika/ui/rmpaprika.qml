@@ -1397,6 +1397,7 @@ Rectangle {
                             anchors { left: parent.left; right: parent.right; top: parent.top
                                       leftMargin: (modelData.kind === "step" ? 76 : modelData.kind === "ingredient" ? 8 : 0) * root.u
                                       rightMargin: 12 * root.u; topMargin: (row.small ? 26 : 14) * root.u }
+                            // escaped by esc(): recipeRows builds every row's text from esc(), and its own tags only
                             text: modelData.text; textFormat: Text.StyledText; wrapMode: Text.Wrap
                             font.pixelSize: (row.small ? 24 : 32) * root.u
                             font.bold: row.small
