@@ -22,6 +22,7 @@ in its first 8 KB is binary and skipped. Rules:
        diary or progress, and a line that starts with an ISO date and a colon
     W  trailing whitespace; CRLF line endings
     V  the versions disagree: every file bump_version.py writes holds the same version
+    I  a QML file sets a padding but imports QtQuick older than 2.7, which has none (the reMarkable refuses the file)
 
 Licence texts (LICENSE, COPYING, THIRD-PARTY-NOTICES) and CODE_OF_CONDUCT.md are verbatim third-party text: the
 P, Q, E and D rules skip them. --release also requires `## Unreleased` as the first section of CHANGELOG.md, and
@@ -50,6 +51,8 @@ OK_EMAIL = re.compile(r'(?i)@users\.noreply\.github\.com$|@example\.(com|org|net
 DASH = re.compile('[–—]')
 D_HEAD = re.compile(r'(?i)^#+\s*(\d{4}-\d{2}-\d{2}\b|.*\b(session|round \d|diary|progress|worklog|log of)\b)')
 D_LINE = re.compile(r'^\d{4}-\d{2}-\d{2}\s*:')
+QT_IMPORT = re.compile(r'^import QtQuick (\d+)\.(\d+)\s*$', re.M)
+PADDING = re.compile(r'\b(?:left|right|top|bottom)?[pP]adding\s*:')
 
 
 def tracked():
@@ -108,6 +111,11 @@ def check_file(path, fix, findings):
             add(n, 'D', 'em or en dash: ' + line)
         if markdown and (D_HEAD.match(line) or D_LINE.match(line)):
             add(n, 'D', line)
+    if path.endswith('.qml') and not me:
+        m = QT_IMPORT.search(text)
+        pad = PADDING.search(text)
+        if m and pad and (int(m.group(1)), int(m.group(2))) < (2, 7):
+            add(text.count('\n', 0, pad.start()) + 1, 'I', 'a padding needs QtQuick 2.7 or later: ' + m.group(0))
 
 
 def main():
