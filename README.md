@@ -112,9 +112,18 @@ the release steps. Changes per version are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Security
 
-The reMarkable holds the token of the app; the server holds your Paprika login. A way to read the token, or to make
-the app run something from the content of a list, is a security bug. Please report it privately, as described in
-[SECURITY.md](SECURITY.md), not in a public issue.
+**What it protects.** The app on the reMarkable holds a token for your server, never the Paprika password. The token
+is kept in a file only the tablet's own user can read.
+
+**What it does not.** Every tap writes to your real Paprika account, and Paprika has no undo for it. The server
+(rmfakecloud-rs) keeps the Paprika login in its data folder so it can sync: whoever can read that folder has it
+([its README](https://github.com/MaymiPR/rmfakecloud-rs#security)). A mod on the reMarkable runs as root and can read
+the token.
+
+**What you do.** Install the app from the server's Paprika page or from this project's releases only.
+
+A way to read the token, or to make the app run something from the content of a list, is a security bug. Please
+report it privately, as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## License
 
