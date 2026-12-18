@@ -36,12 +36,19 @@ before CI runs the same steps on the pull request. It installs nothing: markdown
 4. A change to what a user sees runs on a device: say in the pull request which reMarkable software and what was done.
 5. Squash merge; add the CHANGELOG line under `## Unreleased`.
 
+## Security fixes
+
+A fix for a reported weakness follows the project's
+[security fix flow](https://github.com/MaymiPR/rmfakecloud-rs/blob/main/CONTRIBUTING.md#security-fixes):
+a draft advisory, neutral branch and pull request titles, the release, then the advisory. Never describe an unfixed
+weakness in a public issue, pull request, commit message or CHANGELOG entry.
+
 ## Making a release
 
 The flow is in STANDARDS.md under "Release flow"; `.github/RELEASE_CHECKLIST.md` is the list to tick, opened as an
 issue: `gh issue create --title "Release x.y.z checklist" --body-file .github/RELEASE_CHECKLIST.md`. In short: the
 local check, a run of the app on a device, `python scripts/bump_version.py x.y.z`, push main, and on approval
-`bump_version.py x.y.z --tag` and the push of the tag.
+`bump_version.py x.y.z --tag` and the push of the tag `vx.y.z`.
 
 ## Repository layout
 
@@ -54,8 +61,8 @@ local check, a run of the app on a device, `python scripts/bump_version.py x.y.z
 ## Versions
 
 One version, written by `scripts/bump_version.py` into `appVersion` in `remarkable/rmpaprika/ui/rmpaprika.qml`; the
-app's settings screen shows it. The app's `manifest.json` holds no version: AppLoad reads none. The tag is the bare
-version.
+app's settings screen shows it. The app's `manifest.json` holds no version: AppLoad reads none. The release tag is
+`v` and the version (`v1.2.0`); the version in the files and in the release's file names stays bare.
 
 ## Frozen identity
 

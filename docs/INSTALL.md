@@ -25,11 +25,17 @@ computer) and `[reMarkable]`.
 Open **Integrations**, **Add integration**, kind **Paprika (pantry and groceries)**. Enter the e-mail address and the
 password of the Paprika account (in a Paprika app: **Settings**, **Cloud Sync**), then **Connect Paprika**.
 
-**Check:** the Paprika page opens and says **Running**, with the number of items in the pantry and on each list.
+**Check:** the Paprika page opens with a filled dot before its name, with the number of items in the pantry and
+on each list.
 
 ## Step 2 `[web app]` The app and its settings file
 
-On the Paprika page, in the guide **The app on the reMarkable**:
+A tablet linked to the server (**Devices**, **Link**) needs neither this step nor the next: on the Paprika page,
+open **The app on the reMarkable** and choose **Install** beside **rMPaprika app**, under **On the tablet**. The
+server downloads the app from its release, checks it against its sha256, writes it and a new `config.qml` on the
+tablet, and restarts the interface. Then go on with Step 4.
+
+Without the link, on the Paprika page, in the guide **Setup** under **The app on the reMarkable**:
 
 1. **Download rMPaprika** saves `rmpaprika-<version>-remarkable.zip`, the release of the app that server is made
    for.
