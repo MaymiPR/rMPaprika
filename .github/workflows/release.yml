@@ -1,7 +1,8 @@
 # Build and release: builds the reMarkable app and, from a pushed version tag, publishes it: the app as a zip,
 # SHA256SUMS.txt, build provenance attestations and the notes (the version's CHANGELOG section).
-# Trigger: a pushed tag that is a bare version (1.2.0, 1.2.0-rc.1), and by hand. By hand with a version typed in, it
-# publishes that version from the branch it runs on and creates the tag; by hand with the field left empty, it
+# Trigger: a pushed tag that is v and a version (v1.2.0, v1.2.0-rc.1), and by hand. By hand with a version typed in
+# (with or without the v), it publishes that version from the branch it runs on and creates its v tag; by hand with
+# the field left empty, it
 # builds and keeps the files as artifacts, and publishes nothing.
 # Runner: ubuntu-24.04.
 # Does not: publish from a tag that differs from the version the app holds (a candidate tag adds -rc.N to it), cancel
@@ -11,11 +12,11 @@ name: Build and release
 on:
   push:
     tags:
-      - "[0-9]+.[0-9]+.[0-9]+*"
+      - "v[0-9]+.[0-9]+.[0-9]+*"
   workflow_dispatch:
     inputs:
       version:
-        description: The version to publish (1.2.0 or 1.2.0-rc.1). Empty builds without publishing.
+        description: The version to publish (v1.2.0 or v1.2.0-rc.1). Empty builds without publishing.
         required: false
         type: string
 
@@ -37,6 +38,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.read.outputs.version }}
+      tag: ${{ steps.read.outputs.tag }}
       publish: ${{ steps.read.outputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -55,14 +57,14 @@ jobs:
           asked=""
           if [ "$GITHUB_REF_TYPE" = tag ]; then asked="$GITHUB_REF_NAME"; elif [ -n "${TYPED:-}" ]; then asked="$TYPED"; fi
           if [ -n "$asked" ]; then
-            if ! grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' <<< "$asked"; then echo "::error::not a version: $asked"; exit 1; fi
+            if ! bare="$(python3 scripts/bump_version.py --of "$asked")"; then echo "::error::not a version: $asked"; exit 1; fi
+            if [ "$GITHUB_REF_TYPE" = tag ] && [ "$asked" != "v$bare" ]; then echo "::error::a release tag is v$bare, not $asked"; exit 1; fi
             # A candidate (1.2.0-rc.1) is a build of the version the app holds (1.2.0), published under its own name.
-            if [ "${asked%%-rc.*}" != "$versions" ]; then echo "::error::asked for $asked, but the app says $versions"; exit 1; fi
+            if [ "${bare%%-rc.*}" != "$versions" ]; then echo "::error::asked for $asked, but the app says $versions"; exit 1; fi
             publish=true
-            version="$asked"
+            version="$bare"
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          { echo "version=$version"; echo "tag=v$version"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
 
   remarkable:
     name: reMarkable app
@@ -108,6 +110,7 @@ jobs:
       attestations: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
@@ -137,4 +140,4 @@ jobs:
           case "$VERSION" in *-*) flags+=(--prerelease) ;; esac
           # From a pushed tag, the tag must exist; run by hand, the release creates the tag on this commit.
           if [ "$GITHUB_REF_TYPE" = tag ]; then flags+=(--verify-tag); else flags+=(--target "$GITHUB_SHA"); fi
-          gh release create "$VERSION" --title "$VERSION" --notes-file notes.md "${flags[@]}" dist/*
+          gh release create "$TAG" --title "$TAG" --notes-file notes.md "${flags[@]}" dist/*
