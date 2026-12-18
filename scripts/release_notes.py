@@ -11,7 +11,7 @@ import argparse, os, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'scripts'))
-from bump_version import RELEASE_FOOTER  # noqa: E402
+from bump_version import RELEASE_FOOTER, tag_of, version_of  # noqa: E402
 
 
 def section(changelog, version):
@@ -33,12 +33,13 @@ def main():
     ap.add_argument('--out')
     ap.add_argument('--no-footer', action='store_true')
     args = ap.parse_args()
+    args.version = version_of(args.version) or args.version
     with open(os.path.join(ROOT, 'CHANGELOG.md'), encoding='utf-8') as fh:
         body = section(fh.read(), args.version)
     if body is None:
         sys.exit(f'CHANGELOG.md has no section for {args.version}')
     if not args.no_footer:
-        body += '\n\n---\n\n' + RELEASE_FOOTER.format(version=args.version).strip() + '\n'
+        body += '\n\n---\n\n' + RELEASE_FOOTER.format(version=args.version, tag=tag_of(args.version)).strip() + '\n'
     if args.out:
         with open(args.out, 'w', encoding='utf-8', newline='\n') as fh:
             fh.write(body + '\n')
