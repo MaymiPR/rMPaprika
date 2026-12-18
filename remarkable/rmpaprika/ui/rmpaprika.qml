@@ -530,7 +530,8 @@ Rectangle {
             if (!recipe || recipe.uid !== uid) return;
             if (status !== 200 || !data || !data.items) { problem = explain(status, data); return; }
             var pick = {};
-            for (var i = 0; i < data.items.length; i++) pick[data.items[i].i] = data.items[i].pick;
+            // a line crossed off in the recipe is done: it starts unticked, like one the pantry or the list has
+            for (var i = 0; i < data.items.length; i++) pick[data.items[i].i] = data.items[i].pick && !crossed(data.items[i].i);
             groc = { uid: uid, list: data.list, lists: data.lists || [], items: data.items, pick: pick, page: 0 };
         });
     }
@@ -1535,7 +1536,7 @@ Rectangle {
                     Text { textFormat: Text.PlainText; visible: modelData.heading === undefined
                            anchors { left: box.right; leftMargin: 24 * root.u; right: parent.right; verticalCenter: parent.verticalCenter }
                            elide: Text.ElideRight; font.pixelSize: 30 * root.u; color: "black"
-                           text: (modelData.line || "") + (modelData.pantry ? "   (in the pantry)" : modelData.onList ? "   (on the list)" : "") }
+                           text: (modelData.line || "") + (root.crossed(modelData.i) ? "   (crossed off)" : modelData.pantry ? "   (in the pantry)" : modelData.onList ? "   (on the list)" : "") }
                     MouseArea { anchors.fill: parent; enabled: modelData.heading === undefined; onClicked: root.grocToggle(modelData.i) }
                 }
             }
