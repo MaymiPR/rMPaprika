@@ -14,7 +14,7 @@
 // next to it, when the reMarkable's Qt offers a settings store; otherwise they last until the
 // app closes and config.qml decides what it starts with.
 // Made for e-ink: no animations; long lists are split into pages unless scrolling is chosen.
-import QtQuick 2.5
+import QtQuick 2.15
 
 Rectangle {
     id: root
