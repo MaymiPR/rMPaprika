@@ -32,7 +32,7 @@ after that app.
 | Project | the repository's name: `rM` and the other app's name; the id is the name in lower case | rMExample, `rmexample` |
 | Parts | the project's name and the part: Server, reMarkable, Plugin. A label in documents; a part keeps the project's bare name where its host shows a name (an app launcher, a plugin list) | rMExample Server |
 | Server program | `server/<id>_server.py`; modules beside it named by their job | `rmexample_server.py` |
-| Image | `ghcr.io/<owner>/<id>` in lower case, tagged with the version and `latest` | `ghcr.io/owner/rmexample:1.2.0` |
+| Image | `ghcr.io/<owner>/<id>` in lower case, tagged with the version and `latest` | `ghcr.io/owner/rmexample:v1.2.0` |
 | Container, service user | the id | `rmexample` |
 | Settings of the server | environment variables in upper snake case; a secret's name is prefixed with the id in upper case | `INTERVAL_SECONDS`, `RMEXAMPLE_API_TOKEN` |
 | reMarkable patch | `<id>-<software>.qmd`, the software version shortened to its first two numbers | `rmexample-3.29.qmd` |
@@ -61,9 +61,10 @@ Release tags are created only on approval, recorded with its date.
 
 One version for the repository, the same in every part. `0.x` until the first public release, then `1.0.0`; a new
 feature raises the middle number, a fix the last. `scripts/bump_version.py` writes every version; a version is never
-edited by hand, and `scripts/check_repo.py` fails when the parts disagree. A tag is the bare version (`1.2.0`,
-`1.2.0-rc.1`) without a leading `v`: a plugin's host and its beta installer read the version from the tag, and the
-repositories without a plugin use the same form.
+edited by hand, and `scripts/check_repo.py` fails when the parts disagree. The files hold the bare version
+(`1.2.0`); a release tag is `v` and the version (`v1.2.0`, `v1.2.0-rc.1`), and an image tag, where a repository
+publishes one, has the same form. `scripts/bump_version.py --of` reads a tag or a typed version with or without the
+`v`. A tag made before the change (`1.0.0-rc.1`) keeps its bare form.
 
 ## Commits
 

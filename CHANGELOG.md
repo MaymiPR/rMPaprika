@@ -41,6 +41,8 @@ The first public release: the app on the reMarkable. Its server is the Paprika i
   candidate only) is retired and gets no further versions: connect Paprika in rmfakecloud-rs, put its `config.qml`
   on the reMarkable, then stop the old container ([docs/INSTALL.md](docs/INSTALL.md)).
 - **No pen:** adding an item by pen is removed; items are typed.
+- **Release tags:** a release is tagged `v` and its version (`v1.0.0`); the files in it keep the bare version
+  (`rmpaprika-1.0.0-remarkable.zip`). The candidate `1.0.0-rc.1` keeps its tag.
 
 ### Known issues
 
