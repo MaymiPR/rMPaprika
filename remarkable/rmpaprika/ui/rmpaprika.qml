@@ -122,7 +122,10 @@ Rectangle {
     property var timersVersion: 0
     property var timers: []                          // the server's, each with endAt: when it ends by this clock
     property int cookStep: -1                        // the step cook mode is on (an index of recipe.steps); -1: off
-    property real cookTop: 0                         // where that step starts in the page
+    // the current step's row: the page follows where it is, also after the rows above it change height (the step
+    // left behind loses its "Uses" line), so the step is never cut off at the top
+    property Item cookItem: null
+    readonly property real cookTop: cookItem ? cookItem.y : 0
     property var offer: null                         // a tapped duration: the card that starts a timer from it
     property bool timersOpen: false                  // the sheet of all timers
     property var alerting: null                      // the timer whose end is being shown
@@ -425,6 +428,15 @@ Rectangle {
         shift = false;
         if (searching) searchSoon.restart();
     }
+    // Enter: a new line in the notes; elsewhere what the keyboard's main button does
+    function enter() {
+        if (recEdit && recEdit.field === "notes") { press("\n"); return; }
+        if (recEdit) saveRecEdit();
+        else if (editing) saveEdit();
+        else if (scaleTyping) applyTypedScale();
+        else if (searching) { search(); closeKeyboard(); }
+        else addTyped();
+    }
     function backspace() {
         if (field === "qty") typedQty = typedQty.slice(0, -1); else typed = typed.slice(0, -1);
         if (searching) searchSoon.restart();
@@ -693,7 +705,7 @@ Rectangle {
     }
     function openTextEdit(field, label, now) {       // notes and times, from the Edit sheet
         closeKeyboard();
-        recEdit = { field: field, label: label };
+        recEdit = { field: field, label: label, was: now || "" };
         typed = now || ""; typing = true;
     }
     function saveRecEdit() {
@@ -817,10 +829,11 @@ Rectangle {
     }
     onCookStepChanged: { if (cookStep >= 0) { scaleOpen = false; groc = null; } Qt.callLater(placeCookStep); }
     function placeCookStep() {                       // turn the page so that the current step is near its top
+        cookItem = null;
         for (var k = 0; k < recipeRows.length; k++) {
             if (recipeRows[k].kind === "step" && recipeRows[k].i === cookStep) {
                 var item = recipeRepeater.itemAt(k);
-                if (item) cookTop = item.y;
+                cookItem = item;
                 return;
             }
         }
@@ -990,12 +1003,17 @@ Rectangle {
         property string value: ""
         property string hint: ""
         property bool active: false
+        // more than one line (the notes): line breaks show as they are, and the end of the text stays in view
+        property int lines: 1
         signal tapped
-        height: 96 * root.u; radius: 10 * root.u
+        height: (lines > 1 ? 40 + 44 * lines : 96) * root.u; radius: 10 * root.u
         border.width: (active ? 5 : 2) * root.u; border.color: "black"
-        Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u } verticalAlignment: Text.AlignVCenter
-               text: fieldBox.value ? fieldBox.value + (fieldBox.active ? "|" : "") : (fieldBox.active ? "|" : fieldBox.hint)
-               font.pixelSize: 34 * root.u; elide: Text.ElideLeft
+        Text { textFormat: Text.PlainText; anchors { fill: parent; margins: 20 * root.u }
+               verticalAlignment: fieldBox.lines > 1 ? Text.AlignBottom : Text.AlignVCenter
+               wrapMode: fieldBox.lines > 1 ? Text.Wrap : Text.NoWrap; clip: true
+               text: fieldBox.value ? (fieldBox.lines > 1 ? fieldBox.value : fieldBox.value.replace(/\n/g, " / ")) + (fieldBox.active ? "|" : "")
+                                    : (fieldBox.active ? "|" : fieldBox.hint)
+               font.pixelSize: 34 * root.u; elide: fieldBox.lines > 1 ? Text.ElideNone : Text.ElideLeft
                color: (fieldBox.value || fieldBox.active) ? "black" : "#909090" }
         MouseArea { anchors.fill: parent; onClicked: fieldBox.tapped() }
     }
@@ -1568,7 +1586,7 @@ Rectangle {
                     }
                 }
                 Text { textFormat: Text.PlainText; text: "NOTES"; font.pixelSize: 24 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#606060" }
-                Field { width: editColumn.width; hint: "Notes"
+                Field { width: editColumn.width; hint: "Notes"; lines: 3
                         value: root.recEdit && root.recEdit.field === "notes" ? root.typed : (editSheet.r.notes || "")
                         active: !!root.recEdit && root.recEdit.field === "notes"
                         onTapped: root.openTextEdit("notes", "Notes", editSheet.r.notes) }
@@ -1587,8 +1605,14 @@ Rectangle {
                        text: "To change one ingredient line or step, hold it in the recipe." }
             }
         }
-        Button { id: editDone; anchors { right: parent.right; bottom: parent.bottom; margins: 28 * root.u; bottomMargin: 36 * root.u + root.stripH }
-                 label: "Done"; strong: true; size: 30; onTapped: { root.closeKeyboard(); root.editOpen = false; } }
+        // above the keyboard while it is open; what was typed is saved, not lost
+        Button { id: editDone; anchors { right: parent.right; bottom: parent.bottom; margins: 28 * root.u
+                                         bottomMargin: root.typing ? keyboard.height + 16 * root.u : 36 * root.u + root.stripH }
+                 label: "Done"; strong: true; size: 30
+                 onTapped: {
+                     if (root.recEdit && root.typed.trim() !== String(root.recEdit.was || "").trim()) root.saveRecEdit();
+                     root.closeKeyboard(); root.editOpen = false;
+                 } }
     }
 
     // ---------- add to groceries: a sheet over the recipe ----------
@@ -1855,15 +1879,18 @@ Rectangle {
         id: keyboard
         visible: root.typing
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-        height: (root.editing ? 640 : 532) * u
+        // the notes take several lines: the box above the keys grows by two
+        readonly property bool notes: !!root.recEdit && root.recEdit.field === "notes"
+        height: ((root.editing || root.recEdit ? 640 : 532) + (notes ? 88 : 0)) * u   // the edit box row needs the taller one
         color: "white"
         readonly property real inner: width - 40 * u
+        // a plain layout: the letters, then the figures and signs a recipe or a list uses
         readonly property var letters: [["q","w","e","r","t","y","u","i","o","p"],
-                                        ["a","s","d","f","g","h","j","k","l","ñ"],
-                                        ["z","x","c","v","b","n","m","á","é","í"]]
+                                        ["a","s","d","f","g","h","j","k","l","'"],
+                                        ["z","x","c","v","b","n","m",",",".","-"]]
         readonly property var others:  [["1","2","3","4","5","6","7","8","9","0"],
-                                        ["ó","ú","ü","-","/","&","(",")","%","'"],
-                                        [".",",",":","½","¼","¾","+","#","!","?"]]
+                                        ["-","/","&","(",")","%","'","\"","@","*"],
+                                        [".",",",":",";","½","¼","¾","+","!","?"]]
         readonly property var layout: root.symbols ? others : letters
         // a second button in the bottom row: Delete item, or Remove line for a recipe's line
         readonly property bool wide: !!root.editing || (!!root.recEdit && (root.recEdit.field === "ingredient" || root.recEdit.field === "step"))
@@ -1877,7 +1904,7 @@ Rectangle {
             Row {
                 visible: !!root.editing || !!root.recEdit
                 spacing: 8 * u
-                Field { value: root.typed; active: root.field === "name"
+                Field { value: root.typed; active: root.field === "name"; lines: keyboard.notes ? 3 : 1
                         hint: root.recEdit ? root.recEdit.label : "Name"; onTapped: root.field = "name"
                         width: keyboard.inner - (qtyField.visible ? qtyField.width + 8 * u : 0) }
                 Field { id: qtyField; visible: !!root.editing && root.currentKey === "pantry"; width: 260 * u
@@ -1902,7 +1929,8 @@ Rectangle {
                 spacing: 8 * root.u
                 Button { label: "Shift"; size: 26; strong: root.shift; width: 150 * root.u; onTapped: root.shift = !root.shift }
                 Button { label: root.symbols ? "abc" : "123"; size: 26; width: 120 * root.u; onTapped: root.symbols = !root.symbols }
-                Button { label: "space"; size: 26; width: keyboard.inner - 464 * root.u; onTapped: root.press(" ") }
+                Button { label: "space"; size: 26; width: keyboard.inner - 622 * root.u; onTapped: root.press(" ") }
+                Button { label: "Enter"; size: 26; width: 150 * root.u; onTapped: root.enter() }
                 Button { label: "Backspace"; size: 24; width: 170 * root.u; onTapped: root.backspace() }
             }
 
