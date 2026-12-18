@@ -14,6 +14,9 @@ The first public release: the app on the reMarkable. Its server is the Paprika i
 
 ### New
 
+- **Awake while timing:** while a timer runs and the app is open, the tablet does not go to sleep, and the timers
+  strip says so. Its usual sleep
+  returns when the last timer ends, is paused or removed, or the app closes.
 - **Lists on the reMarkable:** the pantry and the grocery lists by aisle, with ticking, moving between pantry and
   groceries, renaming, quantities and deleting.
 - **Adding items:** a box above the pantry and above every grocery list takes one typed item after another.

@@ -29,6 +29,7 @@ Rectangle {
         if (!alive) return;
         alive = false;
         again.stop(); retry.stop(); forget.stop(); photoSoon.stop(); photoDraw.stop();
+        holdAwake(false);
         if (keepSoon.running) { keepSoon.stop(); keepSoon.triggered(); }   // the lists as they are now, for next time
         var open = requests;
         requests = [];
@@ -929,6 +930,35 @@ Rectangle {
         tick.restart();
     }
     Timer { id: tick; repeat: false; onTriggered: root.retick() }
+
+    // While a timer runs the tablet does not go to sleep. The hold is xochitl's own (SlumberInhibit, which xochitl
+    // honours when it decides to suspend), made here as a child of the app: it ends when the last timer ends or is
+    // paused or removed, when the app closes, and with the app or xochitl if either stops. Nothing outside the app
+    // changes. A tablet without that type keeps its usual sleep.
+    readonly property bool timing: {
+        var c = clock;
+        for (var i = 0; i < timers.length; i++) if (timers[i].running && timers[i].endAt > c) return true;
+        return false;
+    }
+    property var awakeHold: null
+    onTimingChanged: holdAwake(timing)
+    function holdAwake(on) {
+        if (on && !awakeHold && alive) {
+            try {
+                awakeHold = Qt.createQmlObject("import xofm.libs.batterymanager; SlumberInhibit { name: \"rMPaprika timer\" }",
+                                               root, "awakeHold");
+                console.log("rMPaprika: awake hold on, canSuspend " + awakeHold.canSuspend + ", powerState " + awakeHold.powerState);
+            } catch (e) {
+                awakeHold = null;
+                console.log("rMPaprika: awake hold unavailable: " + e);
+            }
+        } else if (!on && awakeHold) {
+            var h = awakeHold;
+            awakeHold = null;
+            h.destroy();
+            console.log("rMPaprika: awake hold off");
+        }
+    }
     // the end of a timer, on a device without sound: the card turns black and white three times, then stays
     Timer { id: flash; interval: 1000; repeat: true
             onTriggered: { root.flashes -= 1; if (root.flashes <= 0) stop(); } }
@@ -1805,7 +1835,12 @@ Rectangle {
         visible: root.stripH > 0
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 16 * u }
         height: 76 * u
+        Text { textFormat: Text.PlainText; visible: !!root.awakeHold
+               anchors { left: parent.left; right: chips.left; rightMargin: 16 * root.u; verticalCenter: parent.verticalCenter }
+               text: "Screen stays on while a timer runs"; elide: Text.ElideRight
+               font.pixelSize: 24 * root.u; color: "#404040" }
         Row {
+            id: chips
             anchors.right: parent.right
             spacing: 12 * root.u
             Repeater {
