@@ -113,7 +113,10 @@ Rectangle {
     property var timersVersion: 0
     property var timers: []                          // the server's, each with endAt: when it ends by this clock
     property int cookStep: -1                        // the step cook mode is on (an index of recipe.steps); -1: off
-    property real cookTop: 0                         // where that step starts in the page
+    // the current step's row: the page follows where it is, also after the rows above it change height (the step
+    // left behind loses its "Uses" line), so the step is never cut off at the top
+    property Item cookItem: null
+    readonly property real cookTop: cookItem ? cookItem.y : 0
     property var offer: null                         // a tapped duration: the card that starts a timer from it
     property bool timersOpen: false                  // the sheet of all timers
     property var alerting: null                      // the timer whose end is being shown
@@ -739,10 +742,11 @@ Rectangle {
     }
     onCookStepChanged: { if (cookStep >= 0) { scaleOpen = false; groc = null; } Qt.callLater(placeCookStep); }
     function placeCookStep() {                       // turn the page so that the current step is near its top
+        cookItem = null;
         for (var k = 0; k < recipeRows.length; k++) {
             if (recipeRows[k].kind === "step" && recipeRows[k].i === cookStep) {
                 var item = recipeRepeater.itemAt(k);
-                if (item) cookTop = item.y;
+                cookItem = item;
                 return;
             }
         }
