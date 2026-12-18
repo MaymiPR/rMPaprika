@@ -29,7 +29,6 @@ Rectangle {
         if (!alive) return;
         alive = false;
         again.stop(); retry.stop(); forget.stop(); photoSoon.stop(); photoDraw.stop();
-        holdAwake(false);
         if (keepSoon.running) { keepSoon.stop(); keepSoon.triggered(); }   // the lists as they are now, for next time
         var open = requests;
         requests = [];
@@ -208,6 +207,7 @@ Rectangle {
             keepSoon.kept = state; keepSoon.restart();
         }
         if (state.timers !== undefined) hasTimers = !!state.timers;
+        if (state.timers && state.timers.awake !== undefined) awakeUntil = state.timers.awake;
         if (state.timers && state.timers.version !== timersVersion) { timersVersion = state.timers.version; loadTimers(); }
         if (recipesMode && hasRecipes) found = true;
         if (!found && sections.length) { currentKey = sections[0].key; page = 0; }
@@ -882,6 +882,7 @@ Rectangle {
                        left: x.left, endAt: x.running ? t + x.left : 0 });
         }
         timers = out;
+        if (data.awake !== undefined) awakeUntil = data.awake;
         retick();
     }
     function timerChange(what, body, then) {
@@ -933,55 +934,10 @@ Rectangle {
     }
     Timer { id: tick; repeat: false; onTriggered: root.retick() }
 
-    // While a timer runs the tablet does not go to sleep. The hold is xochitl's own (SlumberInhibit, which xochitl
-    // honours when it decides to suspend), made here as a child of the app: it ends when the last timer ends or is
-    // paused or removed, when the app closes, and with the app or xochitl if either stops. Nothing outside the app
-    // changes. A tablet without that type keeps its usual sleep.
-    readonly property bool timing: {
-        var c = clock;
-        for (var i = 0; i < timers.length; i++) if (timers[i].running && timers[i].endAt > c) return true;
-        return false;
-    }
-    property var awakeHold: null
-    onTimingChanged: holdAwake(timing)
-    // xochitl's power state, by the names it may have in the app's context; each is tried and the one found is logged
-    function powerStateOf() {
-        var names = ["batteryManager.powerState", "BatteryManager.powerState", "powerManager.powerState",
-                     "PowerManager.powerState", "powerState", "PowerState"];
-        for (var i = 0; i < names.length; i++) {
-            try {
-                var o = Qt.createQmlObject("import QtQuick; import xofm.libs.batterymanager; QtObject { property var v: " + names[i] + " }",
-                                           root, "powerStateProbe");
-                var v = o.v;
-                o.destroy();
-                if (v) { console.log("rMPaprika: power state found as " + names[i]); return v; }
-                console.log("rMPaprika: power state not at " + names[i] + " (" + v + ")");
-            } catch (e) {
-                console.log("rMPaprika: power state not at " + names[i]);
-            }
-        }
-        return null;
-    }
-    function holdAwake(on) {
-        if (on && !awakeHold && alive) {
-            try {
-                awakeHold = Qt.createQmlObject("import xofm.libs.batterymanager; SlumberInhibit { name: \"rMPaprika timer\" }",
-                                               root, "awakeHold");
-                // the hold counts only once it is given xochitl's power state, which registers it
-                var ps = powerStateOf();
-                if (ps) { try { awakeHold.powerState = ps; } catch (e2) { console.log("rMPaprika: power state not taken: " + e2); } }
-                console.log("rMPaprika: awake hold on, canSuspend " + awakeHold.canSuspend + ", powerState " + awakeHold.powerState);
-            } catch (e) {
-                awakeHold = null;
-                console.log("rMPaprika: awake hold unavailable: " + e);
-            }
-        } else if (!on && awakeHold) {
-            var h = awakeHold;
-            awakeHold = null;
-            h.destroy();
-            console.log("rMPaprika: awake hold off");
-        }
-    }
+    // While a timer runs the server keeps this tablet awake, when it is linked (the tablet's Keep awake, held for the
+    // timer): `awake` in the timers' answers is until when, in seconds since 1970, or 0. The strip says so only then.
+    property real awakeUntil: 0
+    readonly property bool keptAwake: awakeUntil * 1000 > clock
     // the end of a timer, on a device without sound: the card turns black and white three times, then stays
     Timer { id: flash; interval: 1000; repeat: true
             onTriggered: { root.flashes -= 1; if (root.flashes <= 0) stop(); } }
@@ -1858,7 +1814,7 @@ Rectangle {
         visible: root.stripH > 0 && root.timers.length > 0
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 16 * u }
         height: 76 * u
-        Text { textFormat: Text.PlainText; visible: !!root.awakeHold
+        Text { textFormat: Text.PlainText; visible: root.keptAwake
                anchors { left: parent.left; right: chips.left; rightMargin: 16 * root.u; verticalCenter: parent.verticalCenter }
                text: "Screen stays on while a timer runs"; elide: Text.ElideRight
                font.pixelSize: 24 * root.u; color: "#404040" }

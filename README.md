@@ -47,7 +47,7 @@ is at your own risk.
 - **Scale, groceries and small edits.** Scale and convert a recipe, put its lines on a grocery list, and change
   its rating, times, notes, categories, favourite or pin from the tablet.
 - **Cook mode and timers.** One step at a time with what it uses; a time in a step starts a timer, and the screen
-  flashes when it ends. While a timer runs and the app is open, the tablet stays awake.
+  flashes when it ends. While a timer runs, a tablet linked to the server stays awake, and the timers strip says so.
 - **Live.** A change on your phone shows on the reMarkable without a tap, and the other way round.
 - **Your login stays on your server.** The tablet holds your server's address and a token, never the Paprika
   password. The server asks Paprika often only while the app is open, and backs off when Paprika asks it to.
