@@ -87,7 +87,8 @@ Each release lists checksums in `SHA256SUMS.txt` and carries build attestations
 - **Favorite**, **Pin** and **Edit** under a recipe's name. Edit changes the rating, the times, the notes and the
   categories; holding an ingredient line or a step changes or removes it. Each change is saved to Paprika at once.
 - **Add to groceries** beside them: the recipe's lines by aisle, with what the pantry has in stock or the list has
-  already unticked, onto the list you choose, as scaled and converted.
+  already unticked, onto the list you choose from a drop-down or a new list named after the recipe, as scaled and
+  converted.
 - **Scale & Convert** above the ingredients: ¼ to 4 times or a typed scale, and the units as written, US or metric.
   The recipe in Paprika stays as it is.
 - **Start cooking** above the directions shows one step at a time with **Previous** and **Next**. Tap an underlined
