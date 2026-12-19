@@ -1,4 +1,4 @@
-; rMPaprika in the reMarkable's sidebar: an entry "Paprika" under the integrations that opens the
+; rmPaprika in the reMarkable's sidebar: an entry "Paprika" under the integrations that opens the
 ; Paprika pantry and grocery lists over the file list, without AppLoad. Closing the app (its X)
 ; shows the file list again, where it was.
 ;
@@ -18,7 +18,7 @@
 ;
 ; Hook points are AppLoad's own on 3.29.1 (the Navigator's search Loader, the sidebar's
 ; integrations foldout), so the entry sits next to AppLoad's when both are installed. The journal says
-; whether the entry's icon was drawn ("rMPaprika: sidebar icon drawn: true").
+; whether the entry's icon was drawn ("rmPaprika: sidebar icon drawn: true").
 ; SPDX-License-Identifier: AGPL-3.0-only
 
 AFFECT /qml/device/view/navigator/Navigator.qml
@@ -38,7 +38,7 @@ AFFECT /qml/device/view/navigator/Navigator.qml
                 asynchronous: true
 
                 function open() {
-                    console.log("rMPaprika: timing open at " + Date.now());
+                    console.log("rmPaprika: timing open at " + Date.now());
                     if (!active) source = "file:///home/root/.local/share/rmpaprika/rmpaprika.qml";
                     active = true;
                 }
@@ -48,10 +48,10 @@ AFFECT /qml/device/view/navigator/Navigator.qml
                     try { if (item && item.unloading) item.unloading(); } catch (e) {}
                     active = false;
                 }
-                onLoaded: console.log("rMPaprika: timing loaded at " + Date.now())
+                onLoaded: console.log("rmPaprika: timing loaded at " + Date.now())
                 onStatusChanged: {
                     if (status === Loader.Error) {
-                        console.log("rMPaprika: the app could not be loaded from /home/root/.local/share/rmpaprika");
+                        console.log("rmPaprika: the app could not be loaded from /home/root/.local/share/rmpaprika");
                         active = false;
                     }
                 }
@@ -69,9 +69,9 @@ AFFECT /qml/device/view/navigator/Navigator.qml
                 onTriggered: {
                     since = Date.now();
                     app = Qt.createComponent("file:///home/root/.local/share/rmpaprika/rmpaprika.qml", Component.Asynchronous);
-                    if (app.status !== Component.Loading) console.log("rMPaprika: timing compiled at start, status " + app.status);
+                    if (app.status !== Component.Loading) console.log("rmPaprika: timing compiled at start, status " + app.status);
                     else app.statusChanged.connect(function () {
-                        console.log("rMPaprika: timing compiled at start in " + (Date.now() - since) + " ms, status " + app.status);
+                        console.log("rmPaprika: timing compiled at start in " + (Date.now() - since) + " ms, status " + app.status);
                     });
                 }
             }
@@ -94,8 +94,8 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                 objectName: "openRmPaprika"
                 text: "Paprika"
                 // The sidebar draws only its own icons (through its image provider), so the entry starts with one of
-                // them and then gets the rMPaprika logo (docs/branding/rmpaprika-mark.svg, its viewBox cropped to the
-                // drawing with no margin, held here) put into the picture inside its icon, the way rMObsidian sets its
+                // them and then gets the rmPaprika logo (docs/branding/rmpaprika-mark.svg, its viewBox cropped to the
+                // drawing with no margin, held here) put into the picture inside its icon, the way rmObsidian sets its
                 // menu icons. The logo is tall and light, so its picture is 64 high (the row is 120) and centred on the
                 // 48 box the stock icons use; the box itself, and so the text beside it, stays where it is.
                 iconSource: "qrc:/ark/icons/formatting_checkbox"
@@ -125,9 +125,9 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                     };
                     try {
                         walk(openRmPaprika, 0);
-                        console.log("rMPaprika: sidebar icon drawn: " + found + (size ? " at " + size : ""));
+                        console.log("rmPaprika: sidebar icon drawn: " + found + (size ? " at " + size : ""));
                     } catch (e) {
-                        console.log("rMPaprika: sidebar icon not drawn: " + e);
+                        console.log("rmPaprika: sidebar icon not drawn: " + e);
                     }
                 }
                 // a change of state (selected, pressed) draws the icon again with the sidebar's picture: put the mark back
@@ -151,7 +151,7 @@ AFFECT /qml/device/view/navigator/Sidebar.qml
                 source: openRmPaprika.markIcon
                 onStatusChanged: {
                     if (status === Image.Ready) Qt.callLater(openRmPaprika.drawMark);
-                    else if (status === Image.Error) console.log("rMPaprika: sidebar icon not drawn: the mark did not load");
+                    else if (status === Image.Error) console.log("rmPaprika: sidebar icon not drawn: the mark did not load");
                 }
             }
         }

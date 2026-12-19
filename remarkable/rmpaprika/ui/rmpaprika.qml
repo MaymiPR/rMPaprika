@@ -1,4 +1,4 @@
-// rMPaprika: the Paprika pantry, grocery lists and recipes on the reMarkable, as an AppLoad app or from the sidebar
+// rmPaprika: the Paprika pantry, grocery lists and recipes on the reMarkable, as an AppLoad app or from the sidebar
 // entry of rmpaprika-sidebar-3.29.qmd.
 //
 // The app holds no data and no rules. It draws what the server sends (rmfakecloud-rs, its Paprika integration:
@@ -44,12 +44,12 @@ Rectangle {
     readonly property string appVersion: "1.0.0"     // written by scripts/bump_version.py
     property var config: null
     property bool alive: true
-    // timings in the journal ("rMPaprika: timing ..."): how long the app takes to show what was asked for
+    // timings in the journal ("rmPaprika: timing ..."): how long the app takes to show what was asked for
     readonly property real bornAt: Date.now()
     property var stamped: ({})
     function stamp(what, since) {
         var now = Date.now();
-        console.log("rMPaprika: timing " + what + " at " + now + ": " + (now - (since || bornAt)) + " ms" + (since ? "" : " after the app was made"));
+        console.log("rmPaprika: timing " + what + " at " + now + ": " + (now - (since || bornAt)) + " ms" + (since ? "" : " after the app was made"));
     }
     function stampOnce(what) { if (stamped[what]) return; stamped[what] = true; stamp(what); }
     property var pollXhr: null
@@ -501,7 +501,7 @@ Rectangle {
         for (var i = 0; i < tries.length && !shooter; i++) {
             try { shooter = Qt.createQmlObject(tries[i], root); } catch (e) { shooter = null; }
         }
-        console.log("rMPaprika: debugShots " + (shooter ? "on" : "unavailable (no rm-shot broker)"));
+        console.log("rmPaprika: debugShots " + (shooter ? "on" : "unavailable (no rm-shot broker)"));
         if (shooter) shotSoon.restart();
     }
     readonly property string screenKey: [currentKey, page, recipe ? recipe.uid : "", recipeTab, recipePage, libView, libPage,
@@ -511,7 +511,7 @@ Rectangle {
     function shoot() {
         var said = "";
         try { said = shooter.sendSimpleSignal("takeScreenshot", "/home/root/screenshots,1200"); } catch (e) { said = String(e); }
-        console.log("rMPaprika: screenshot of " + screenKey + ": " + said);
+        console.log("rmPaprika: screenshot of " + screenKey + ": " + said);
     }
 
     // ---------- the recipes ----------
@@ -1143,7 +1143,7 @@ Rectangle {
                 sourceSize: Qt.size(width, height); fillMode: Image.PreserveAspectFit
                 source: root.logoSvg; smooth: true }
         Text { id: title; textFormat: Text.PlainText; anchors { left: logo.right; leftMargin: 16 * u; verticalCenter: parent.verticalCenter }
-               text: "rMPaprika"
+               text: "rmPaprika"
                font.pixelSize: 46 * u; font.bold: true; color: "black" }
         Text { textFormat: Text.PlainText; anchors { left: title.right; right: icons.left; verticalCenter: parent.verticalCenter; margins: 20 * u }
                text: root.statusLine; font.pixelSize: 24 * u; color: "black"; wrapMode: Text.Wrap
@@ -2018,7 +2018,7 @@ Rectangle {
             Text { textFormat: Text.PlainText; visible: !root.store; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 24 * u; color: "#707070"
                    text: "These choices last until the app closes. To keep them, set tickedLast, scrolling and awakeTimers in config.qml." }
             Button { label: "Done"; strong: true; width: parent.width; onTapped: root.choosing = false }
-            Text { textFormat: Text.PlainText; text: "rMPaprika " + root.appVersion; font.pixelSize: 24 * u; color: "#707070" }
+            Text { textFormat: Text.PlainText; text: "rmPaprika " + root.appVersion; font.pixelSize: 24 * u; color: "#707070" }
         }
     }
 

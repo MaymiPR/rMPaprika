@@ -1,4 +1,4 @@
-Release checklist for rMPaprika. One list for every release: tick each item as it happens and close this issue
+Release checklist for rmPaprika. One list for every release: tick each item as it happens and close this issue
 when the release is live. The flow in short is in CONTRIBUTING.md under "Making a release"; the rules are in
 STANDARDS.md.
 
@@ -36,7 +36,7 @@ STANDARDS.md.
 - [ ] The app from the release's zip opens on the reMarkable.
 - [ ] The pin of the app in rmfakecloud-rs (`ui/src/ui/clientFiles.js`) names this version.
 - [ ] One file downloaded on another machine; its digest equals its line in `SHA256SUMS.txt`;
-  `gh attestation verify <file> --repo MaymiPR/rMPaprika` passes.
+  `gh attestation verify <file> --repo MaymiPR/rmPaprika` passes.
 - [ ] The README's badges show the new version.
 - [ ] First release only: the social preview uploaded and the repository settings applied (description, topics,
   squash merge, delete head branches on merge, rulesets protecting main and the release tags, secret scanning,

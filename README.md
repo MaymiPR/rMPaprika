@@ -1,19 +1,19 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/branding/rmpaprika-banner-dark.svg">
-    <img src="docs/branding/rmpaprika-banner-light.svg" alt="rMPaprika: your Paprika groceries and pantry on reMarkable" width="100%">
+    <img src="docs/branding/rmpaprika-banner-light.svg" alt="rmPaprika: your Paprika groceries and pantry on reMarkable" width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://github.com/MaymiPR/rMPaprika/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MaymiPR/rMPaprika?color=C2301C&label=release"></a>
-  <a href="https://github.com/MaymiPR/rMPaprika/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MaymiPR/rMPaprika/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/MaymiPR/rmPaprika/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/MaymiPR/rmPaprika?color=C2301C&label=release"></a>
+  <a href="https://github.com/MaymiPR/rmPaprika/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MaymiPR/rmPaprika/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="Tested on: Paper Pro Move, software 3.29.1" src="https://img.shields.io/badge/tested%20on-Paper%20Pro%20Move%2C%203.29.1-4a1710">
   <a href="LICENSE"><img alt="License: AGPL v3" src="https://img.shields.io/badge/license-AGPL--3.0-C2301C"></a>
   <a href="https://claude.com/claude-code"><img alt="Built with Claude Code" src="https://img.shields.io/badge/built%20with-Claude%20Code-D97757?logo=claude&logoColor=white"></a>
 </p>
 
-# rMPaprika
+# rmPaprika
 
 Your Paprika 4 pantry and grocery lists on a reMarkable tablet: tick, move and add items on the tablet, and see your
 phone's changes arrive by themselves. An app for AppLoad or the reMarkable's own sidebar, served by the Paprika
@@ -21,7 +21,7 @@ integration of [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs), a se
 
 <p align="center">
   <img src="docs/screenshots/hero.png" width="45%"
-    alt="The rMPaprika app on a reMarkable Paper Pro Move: a made-up grocery list of eight items by aisle, with the box to add an item">
+    alt="The rmPaprika app on a reMarkable Paper Pro Move: a made-up grocery list of eight items by aisle, with the box to add an item">
 </p>
 
 This repository holds the app: one QML file and its icons, with no compiled program. The server part lives in
@@ -31,7 +31,7 @@ data and no rules of its own.
 > **Tested on a reMarkable Paper Pro Move, software 3.29.1,** with rmfakecloud-rs on a Raspberry Pi 5 and Paprika 4.
 > Not tested: any other model or software version.
 
-rMPaprika is an independent project. It is not affiliated with, endorsed by or sponsored by reMarkable AS or Hindsight
+rmPaprika is an independent project. It is not affiliated with, endorsed by or sponsored by reMarkable AS or Hindsight
 Labs, the makers of Paprika; their names only say what it connects. Paprika has no official API: the server uses the
 sync addresses of the Paprika apps, so it can stop working when Paprika changes them. Changing a reMarkable this way
 is at your own risk.
@@ -65,14 +65,14 @@ You need a reMarkable in developer mode with [xovi](https://github.com/asivery/r
 
 1. In the rmfakecloud-rs web app: **Integrations**, **Add integration**, **Paprika**, with your Paprika login.
 2. On its Paprika page, under **The app on the reMarkable**: with the tablet linked (**Devices**, **Link**), choose
-   **Install** beside **rMPaprika app**. Without the link, download the app's zip and `config.qml` there and copy
+   **Install** beside **rmPaprika app**. Without the link, download the app's zip and `config.qml` there and copy
    them as the page shows.
-3. On the reMarkable, open **rMPaprika** in AppLoad, or on software 3.29.1 install the sidebar entry instead and
+3. On the reMarkable, open **rmPaprika** in AppLoad, or on software 3.29.1 install the sidebar entry instead and
    open **Paprika** in the sidebar. Keep one of the two, never both.
 
 [docs/INSTALL.md](docs/INSTALL.md) has every step with its check, the copy commands, the sidebar entry and updating.
 Each release lists checksums in `SHA256SUMS.txt` and carries build attestations
-(`gh attestation verify <file> --repo MaymiPR/rMPaprika`).
+(`gh attestation verify <file> --repo MaymiPR/rmPaprika`).
 
 ## Usage
 
@@ -126,7 +126,7 @@ reMarkable before it is published.
 
 ## Contributing
 
-Found a bug? Open an [issue](https://github.com/MaymiPR/rMPaprika/issues/new/choose) with the app's version (on its
+Found a bug? Open an [issue](https://github.com/MaymiPR/rmPaprika/issues/new/choose) with the app's version (on its
 settings screen), your reMarkable's software version and the server's version. To change the code, read
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -139,5 +139,5 @@ content, is a security bug: report it privately as [SECURITY.md](SECURITY.md) de
 
 ## License
 
-rMPaprika is free software under the [GNU Affero General Public License v3](LICENSE).
+rmPaprika is free software under the [GNU Affero General Public License v3](LICENSE).
 [`.provenance`](.provenance) names every file that comes from outside this repository.

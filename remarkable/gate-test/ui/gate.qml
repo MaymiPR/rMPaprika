@@ -1,4 +1,4 @@
-// Gate test for rMPaprika: can a plain AppLoad app (QML only, no backend) read its
+// Gate test for rmPaprika: can a plain AppLoad app (QML only, no backend) read its
 // settings file and talk to the server (rmfakecloud-rs)? It runs four checks and prints
 // the result of each. Nothing is changed on your server; every request is a read.
 import QtQuick 2.5
@@ -96,7 +96,7 @@ Rectangle {
         anchors.margins: 40
         spacing: 24
 
-        Text { textFormat: Text.PlainText; text: "rMPaprika gate test"; font.pixelSize: 44; font.bold: true; color: "black" }
+        Text { textFormat: Text.PlainText; text: "rmPaprika gate test"; font.pixelSize: 44; font.bold: true; color: "black" }
 
         Text {
             textFormat: Text.PlainText
