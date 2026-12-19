@@ -95,7 +95,8 @@ Each release lists checksums in `SHA256SUMS.txt` and carries build attestations
 - **Start cooking** above the directions shows one step at a time with **Previous** and **Next**; with a step
   highlighted, **Start at step N** beside it starts there and **Edit step** opens that step, and a tap on a step while
   cooking goes to it. Tap an underlined time to start a timer; timers show at the bottom, tap one to pause or remove it.
-- **The gear** opens the settings: ticked items to the bottom, and scrolling instead of pages.
+- **The gear** opens the settings: ticked items to the bottom, scrolling instead of pages, and keeping the screen on
+  while a timer runs (with the Keep awake mod).
 
 ## Configuration
 
@@ -105,7 +106,7 @@ The app reads `/home/root/.config/rmpaprika/config.qml`, which the server's Papr
 |---|---|
 | `url` | Your rmfakecloud-rs address followed by `/paprika` |
 | `token` | The token the Paprika page made for the app; a new one ends the old one |
-| `tickedLast`, `scrolling` | Starting values for the two settings; a choice made in the app wins |
+| `tickedLast`, `scrolling`, `awakeTimers` | Starting values for the three settings; a choice made in the app wins |
 
 How often the server asks Paprika, and an address to call after each good check, are set on the server's Paprika
 page ([its guide](https://github.com/MaymiPR/rmfakecloud-rs/blob/main/docs/usage/paprika.md)).
