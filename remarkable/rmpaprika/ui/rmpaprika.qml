@@ -11,7 +11,7 @@
 // remove), which the server keeps; the countdown and the alert run here.
 //
 // The address and token are read from /home/root/.config/rmpaprika/config.qml (see
-// config.example.qml). The two choices on the settings screen are kept in settings.conf
+// config.example.qml). The three choices on the settings screen are kept in settings.conf
 // next to it, when the reMarkable's Qt offers a settings store; otherwise they last until the
 // app closes and config.qml decides what it starts with.
 // Made for e-ink: no animations; long lists are split into pages unless scrolling is chosen.
@@ -28,6 +28,7 @@ Rectangle {
     function unloading() {
         if (!alive) return;
         alive = false;
+        if (awakeHeld) holdAwake(0);                 // the hold ends now, not 3 minutes after the app is gone
         again.stop(); retry.stop(); forget.stop(); photoSoon.stop(); photoDraw.stop();
         if (keepSoon.running) { keepSoon.stop(); keepSoon.triggered(); }   // the lists as they are now, for next time
         var open = requests;
@@ -73,6 +74,7 @@ Rectangle {
     property bool symbols: false
     property bool tickedLast: false                  // false: a ticked item stays where it is
     property bool scrolling: false                   // false: long lists are split into pages
+    property bool awakeTimers: true                  // true: the screen stays on while a timer runs (with the mod)
     property bool choosing: false                    // the settings screen is open
     property var outbox: []                          // changes not yet confirmed by the server, oldest first
     property bool busy: false                        // one of them is on its way
@@ -84,7 +86,7 @@ Rectangle {
     property string field: "name"                    // which box the keys type into: "name" or "qty"
     property string typedQty: ""
     property bool confirmDelete: false
-    property var store: null                         // keeps the two choices between launches, if available
+    property var store: null                         // keeps the three choices between launches, if available
     property bool confirmRemove: false               // "Remove" was tapped once; a second tap deletes
     property bool checking: false                    // a "check Paprika now" request is on its way
     property var shooter: null                       // rm-shot's message broker, only when config.qml sets debugShots
@@ -207,7 +209,6 @@ Rectangle {
             keepSoon.kept = state; keepSoon.restart();
         }
         if (state.timers !== undefined) hasTimers = !!state.timers;
-        if (state.timers && state.timers.awake !== undefined) awakeUntil = state.timers.awake;
         if (state.timers && state.timers.version !== timersVersion) { timersVersion = state.timers.version; loadTimers(); }
         if (recipesMode && hasRecipes) found = true;
         if (!found && sections.length) { currentKey = sections[0].key; page = 0; }
@@ -340,9 +341,10 @@ Rectangle {
             try { store = Qt.createQmlObject(tries[i], root); } catch (e) { store = null; }
         }
         if (!store) return;
-        var a = store.value("tickedLast"), b = store.value("scrolling");
+        var a = store.value("tickedLast"), b = store.value("scrolling"), c = store.value("awakeTimers");
         if (a !== undefined) tickedLast = (a === true || a === "true");
         if (b !== undefined) scrolling = (b === true || b === "true");
+        if (c !== undefined) awakeTimers = (c === true || c === "true");
     }
     // the tablet's copies, in the settings store: what was shown last, so the app shows it at once next time
     function recall(kind, key) {
@@ -371,7 +373,7 @@ Rectangle {
         stampOnce("lists and the Recipes tab shown from the tablet's copy");
     }
     function choose(name, value) {
-        if (name === "tickedLast") tickedLast = value; else scrolling = value;
+        if (name === "tickedLast") tickedLast = value; else if (name === "awakeTimers") awakeTimers = value; else scrolling = value;
         page = 0;
         if (store) store.setValue(name, value);
     }
@@ -882,7 +884,6 @@ Rectangle {
                        left: x.left, endAt: x.running ? t + x.left : 0 });
         }
         timers = out;
-        if (data.awake !== undefined) awakeUntil = data.awake;
         retick();
     }
     function timerChange(what, body, then) {
@@ -934,10 +935,47 @@ Rectangle {
     }
     Timer { id: tick; repeat: false; onTriggered: root.retick() }
 
-    // While a timer runs the server keeps this tablet awake, when it is linked (the tablet's Keep awake, held for the
-    // timer): `awake` in the timers' answers is until when, in seconds since 1970, or 0. The strip says so only then.
-    property real awakeUntil: 0
-    readonly property bool keptAwake: awakeUntil * 1000 > clock
+    // While a timer runs the tablet's Keep awake mod (rmKeepAwake, its docs/INTERFACE.md) keeps the screen on: the app
+    // writes a timed hold, until a minute after the last running timer ends, again every minute, and 0 to let go. The
+    // hold also ends by itself at its time, 3 minutes after the app stops writing it, and after 4 hours. Nothing goes
+    // through the server. The strip says the screen stays on only when the mod's own state says so.
+    property string awakeMod: ""                     // "yes", "no" (the mod is not on this tablet), "" not read yet
+    property bool keptAwake: false                   // the mod's state: it holds, for this app's timers
+    property bool awakeHeld: false                   // a hold of this app's is written and not let go
+    readonly property real awakeUntil: {
+        if (!alive || !awakeTimers || awakeMod !== "yes") return 0;
+        var end = 0;
+        for (var i = 0; i < timers.length; i++) if (timers[i].running) end = Math.max(end, timers[i].endAt);
+        return end > 0 ? Math.ceil(end / 1000) + 60 : 0;
+    }
+    onAwakeUntilChanged: if (awakeUntil > 0) holdAwake(awakeUntil); else if (awakeHeld) holdAwake(0);
+    Timer { id: awakeAgain; interval: 60000; repeat: true; running: root.awakeUntil > 0
+            onTriggered: root.holdAwake(root.awakeUntil) }
+    function holdAwake(until) {                      // the deadline in Unix seconds, or 0 to let go
+        var x = new XMLHttpRequest();
+        x.onreadystatechange = function () { if (x.readyState === XMLHttpRequest.DONE && root.alive) awakeRead.restart(); };
+        try { x.open("PUT", "file:///run/rmkeepawake/holds/paprika"); x.send(String(Math.max(0, Math.floor(until))) + "\n"); } catch (e) { return; }
+        awakeHeld = until > 0;
+    }
+    // the mod's state, a moment after each write (it takes a change within 3 seconds); empty: its service is not running
+    Timer { id: awakeRead; interval: 3500; repeat: false; onTriggered: root.readAwake() }
+    function readAwake() {
+        var x = new XMLHttpRequest();
+        x.onreadystatechange = function () {
+            if (x.readyState !== XMLHttpRequest.DONE || !root.alive) return;
+            var f = {};
+            (x.responseText || "").trim().split(" ").forEach(function (w) { var i = w.indexOf("="); if (i > 0) f[w.slice(0, i)] = w.slice(i + 1); });
+            root.keptAwake = f.holding === "yes" && (f.reasons || "").split(",").indexOf("paprika") >= 0;
+        };
+        try { x.open("GET", "file:///run/rmkeepawake/state"); x.send(); } catch (e) { keptAwake = false; }
+    }
+    function findAwakeMod() {                        // installed: its version file is there
+        var x = new XMLHttpRequest();
+        x.onreadystatechange = function () {
+            if (x.readyState === XMLHttpRequest.DONE && root.alive) root.awakeMod = (x.responseText || "").trim() ? "yes" : "no";
+        };
+        try { x.open("GET", "file:///home/root/rmkeepawake/version.txt"); x.send(); } catch (e) { awakeMod = "no"; }
+    }
     // the end of a timer, on a device without sound: the card turns black and white three times, then stays
     Timer { id: flash; interval: 1000; repeat: true
             onTriggered: { root.flashes -= 1; if (root.flashes <= 0) stop(); } }
@@ -958,7 +996,9 @@ Rectangle {
         if (!config || !config.url || !config.token) { problem = "config.qml needs both url and token"; return; }
         tickedLast = config.tickedLast === true;
         scrolling = config.scrolling === true;
+        awakeTimers = config.awakeTimers !== false;
         openStore();
+        findAwakeMod();
         showKept();
         if (config.debugShots === true) startShots();
         poll();
@@ -1930,7 +1970,7 @@ Rectangle {
         }
     }
 
-    // ---------- settings: two choices ----------
+    // ---------- settings: three choices ----------
     Rectangle {
         visible: root.choosing
         anchors { top: header.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
@@ -1945,8 +1985,17 @@ Rectangle {
                      secondChosen: root.tickedLast; onPicked: (second) => root.choose("tickedLast", second) }
             Choice { question: "Long lists"; first: "Pages"; second: "Scroll"
                      secondChosen: root.scrolling; onPicked: (second) => root.choose("scrolling", second) }
+            Column {
+                width: parent.width
+                spacing: 12 * u
+                Choice { question: "Keep the screen on while a timer runs"; first: "No"; second: "Yes"
+                         secondChosen: root.awakeTimers; onPicked: (second) => root.choose("awakeTimers", second) }
+                Text { textFormat: Text.PlainText; visible: root.awakeMod === "no"; width: parent.width; wrapMode: Text.Wrap
+                       font.pixelSize: 24 * u; color: "#707070"
+                       text: "Needs the Keep awake mod on this tablet. Install it from this tablet's page on the server." }
+            }
             Text { textFormat: Text.PlainText; visible: !root.store; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 24 * u; color: "#707070"
-                   text: "These choices last until the app closes. To keep them, set tickedLast and scrolling in config.qml." }
+                   text: "These choices last until the app closes. To keep them, set tickedLast, scrolling and awakeTimers in config.qml." }
             Button { label: "Done"; strong: true; width: parent.width; onTapped: root.choosing = false }
             Text { textFormat: Text.PlainText; text: "rMPaprika " + root.appVersion; font.pixelSize: 24 * u; color: "#707070" }
         }
