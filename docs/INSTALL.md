@@ -10,9 +10,10 @@ check. Updating and what to look at when a check fails are at the end.
 | A reMarkable | A reMarkable in developer mode with xovi and AppLoad | [xovi extensions](https://github.com/asivery/rm-xovi-extensions), [AppLoad](https://github.com/asivery/rm-appload) |
 | A Paprika account | Paprika 4 with cloud sync switched on in its apps | [Paprika](https://www.paprikaapp.com) |
 | The server | [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs), at an address the reMarkable can reach. Its Paprika integration is the server of this app | [its README](https://github.com/MaymiPR/rmfakecloud-rs#readme) |
+| Optional: the Keep awake mod | Keeps the screen on while a timer runs; the app's setting for it is greyed without the mod | [rmKeepAwake](https://github.com/MaymiPR/rmKeepAwake) |
 | A computer | With [ssh](https://man.openbsd.org/ssh), [scp](https://man.openbsd.org/scp) and [tar](https://man.freebsd.org/cgi/man.cgi?query=bsdtar), to copy the app to the reMarkable | |
 
-The README's compatibility table lists what has run on a device.
+The README's "Tested on" note says what has run on a device.
 
 rmPaprika has been tested on the reMarkable Paper Pro Move only. On another model the steps may differ, and parts may not
 work.
@@ -109,8 +110,8 @@ The patch is for 3.29.1 only; after a software update, remove it until a patch f
 
 ## The settings file
 
-`/home/root/.config/rmpaprika/config.qml` holds `url`, `token` and the starting values of the two choices on the
-app's settings screen, `tickedLast` and `scrolling`; a choice made in the app wins.
+`/home/root/.config/rmpaprika/config.qml` holds `url`, `token` and the starting values of the three choices on the
+app's settings screen, `tickedLast`, `scrolling` and `awakeTimers`; a choice made in the app wins.
 [`config.example.qml`](../remarkable/rmpaprika/config.example.qml) shows it. How often Paprika is asked, and the
 Paprika login, are set on the server's Paprika page ([its guide](https://github.com/MaymiPR/rmfakecloud-rs/blob/main/docs/usage/paprika.md)).
 
