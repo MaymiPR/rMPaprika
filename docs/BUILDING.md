@@ -1,4 +1,4 @@
-# Building rMPaprika from source
+# Building rmPaprika from source
 
 How to build the app on your own machine, and the API it speaks. A release is built the same way by the Build and
 release workflow.

@@ -1,6 +1,6 @@
-# CLAUDE.md: instructions for working in rMPaprika
+# CLAUDE.md: instructions for working in rmPaprika
 
-rMPaprika puts the pantry and grocery lists of Paprika 4 on a reMarkable (AGPL-3.0). This repository is the
+rmPaprika puts the pantry and grocery lists of Paprika 4 on a reMarkable (AGPL-3.0). This repository is the
 reMarkable part: an AppLoad app, one QML file. Its server is the Paprika integration of rmfakecloud-rs
 (`MaymiPR/rmfakecloud-rs`, `src/paprika/`); a rule about the lists is changed there. Read this page first, then
 [CONTRIBUTING.md](CONTRIBUTING.md) (how to build, test, change and release) and [STANDARDS.md](STANDARDS.md) (the

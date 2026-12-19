@@ -1,4 +1,4 @@
-// Settings for rMPaprika. Lives on the reMarkable at
+// Settings for rmPaprika. Lives on the reMarkable at
 //   /home/root/.config/rmpaprika/config.qml
 // url:   the address of your rmfakecloud-rs followed by /paprika, without a slash at the end
 // token: the token its Paprika page made for the app

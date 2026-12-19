@@ -29,7 +29,7 @@ integration of [rmfakecloud-rs](https://github.com/MaymiPR/rmfakecloud-rs).
 
 **Tested on** the reMarkable Paper Pro Move only.
 
-**Install:** follow [docs/INSTALL.md](https://github.com/MaymiPR/rMPaprika/blob/{tag}/docs/INSTALL.md). Every
+**Install:** follow [docs/INSTALL.md](https://github.com/MaymiPR/rmPaprika/blob/{tag}/docs/INSTALL.md). Every
 file is listed in `SHA256SUMS.txt`.
 """
 # Project block end

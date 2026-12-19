@@ -1,4 +1,4 @@
-# Contributing to rMPaprika
+# Contributing to rmPaprika
 
 How to build, test, change and release. [STANDARDS.md](STANDARDS.md) is the reference for every rule named here;
 [CLAUDE.md](CLAUDE.md) is the short form for a session.
