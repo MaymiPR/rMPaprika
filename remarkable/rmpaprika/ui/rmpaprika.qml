@@ -802,7 +802,6 @@ Rectangle {
             if (showDescription) out.push({ kind: "para", text: esc(recipe.description) });
         }
         if (recipe.steps.length) out.push({ kind: "heading", text: "DIRECTIONS" });
-        if (cookSteps.length && cookStep < 0) out.push({ kind: "start", text: "" });
         var n = 0;
         for (var j = 0; j < recipe.steps.length; j++) {
             var st = recipe.steps[j];
@@ -828,11 +827,15 @@ Rectangle {
         if (recipe) for (var i = 0; i < recipe.steps.length; i++) if (!recipe.steps[i].heading) out.push(i);
         return out;
     }
-    function startCooking() {
+    // cooking starts at the step given, or at the first one
+    function startCooking(at) {
         if (!cookSteps.length) return;
         recipeTab = "directions";
-        cookStep = cookSteps[0];
+        cookStep = (at !== undefined && cookSteps.indexOf(at) >= 0) ? at : cookSteps[0];
     }
+    // the highlighted step, as its number among the steps (1 for the first), or 0 when none is highlighted
+    readonly property int litNumber: recipe && recipe.marks.step !== null && recipe.marks.step !== undefined
+                                     ? cookSteps.indexOf(recipe.marks.step) + 1 : 0
     function cookMove(by) {
         var at = cookSteps.indexOf(cookStep) + by;
         if (at >= 0 && at < cookSteps.length) cookStep = cookSteps[at];
@@ -1542,10 +1545,25 @@ Rectangle {
                      onTapped: root.recipeTab = "directions" }
         }
 
+        // the directions, not cooking yet: a row fixed above every page: Start cooking, and with a step highlighted
+        // Start at step N and Edit step (holding a step or a line edits it too)
+        Row {
+            id: cookRow
+            visible: root.recipeTab === "directions" && root.cookSteps.length > 0 && !root.cooking
+            anchors { top: recipeTabs.bottom; left: parent.left; margins: 28 * u; topMargin: 16 * u }
+            height: visible ? 96 * u : 0
+            spacing: 16 * u
+            Button { label: "Start cooking"; size: 30; onTapped: root.startCooking() }
+            Button { visible: root.litNumber > 0; label: "Start at step " + root.litNumber; size: 30
+                     onTapped: root.startCooking(root.recipe.marks.step) }
+            Button { visible: root.litNumber > 0; label: "Edit step"; size: 30
+                     onTapped: root.openLineEdit("step", root.recipe.marks.step) }
+        }
+
         // the tab's rows, a page at a time (or scrolling, as the settings choose)
         Flickable {
             id: recipeBody
-            anchors { top: recipeTabs.bottom; topMargin: 16 * u; left: parent.left; right: parent.right
+            anchors { top: cookRow.visible ? cookRow.bottom : recipeTabs.bottom; topMargin: 16 * u; left: parent.left; right: parent.right
                       leftMargin: 28 * u; rightMargin: 28 * u; bottom: recipeFooter.top }
             clip: true; interactive: root.scrolling
             contentHeight: recipeColumn.height
@@ -1572,8 +1590,9 @@ Rectangle {
                         readonly property bool struck: modelData.kind === "ingredient" && root.crossed(modelData.i)
                         readonly property bool small: modelData.kind === "heading" || modelData.kind === "toggle"
                         width: recipeColumn.width
-                        height: modelData.kind === "start" || modelData.kind === "scalebar" ? 120 * root.u
-                              : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0) + (small ? 40 : 28) * root.u
+                        height: modelData.kind === "scalebar" ? 120 * root.u
+                              : body.implicitHeight + (uses.visible ? uses.implicitHeight + 10 * root.u : 0)
+                                + (small ? 40 : 28) * root.u
                         // a highlighted step: a light grey fill with a thick black left edge
                         Rectangle { visible: row.lit; anchors.fill: parent; color: "#e6e6e6"
                                     Rectangle { width: 8 * root.u; height: parent.height; color: "black" } }
@@ -1588,8 +1607,6 @@ Rectangle {
                             }
                             onPressAndHold: if (modelData.kind !== "toggle") root.openLineEdit(modelData.kind, modelData.i)
                         }
-                        Button { visible: modelData.kind === "start"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                                 label: "Start cooking"; size: 30; onTapped: root.startCooking() }
                         Row { visible: modelData.kind === "scalebar"; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                               spacing: 16 * root.u
                             Button { label: root.scaleLabel; size: 28; onTapped: { root.closeKeyboard(); root.groc = null; root.scaleOpen = true; } }
