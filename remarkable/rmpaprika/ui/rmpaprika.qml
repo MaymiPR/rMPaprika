@@ -1032,18 +1032,22 @@ Rectangle {
                 source: root.iconUrl(iconButton.icon); smooth: true; mipmap: true }
         MouseArea { anchors.fill: parent; onClicked: iconButton.tapped() }
     }
-    component Choice: Column {                       // a question with two answers, one of them black
+    component Choice: Column {                       // a question with two answers, one of them black; greyed when off
         id: choice
         property string question: ""
         property string first: ""
         property string second: ""
         property bool secondChosen: false
+        property bool active: true
         signal picked(bool second)
         width: parent ? parent.width : 0
         spacing: 16 * root.u
-        Text { textFormat: Text.PlainText; text: choice.question; font.pixelSize: 30 * root.u; font.bold: true; color: "black" }
+        Text { textFormat: Text.PlainText; text: choice.question; font.pixelSize: 30 * root.u; font.bold: true
+               color: choice.active ? "black" : "#a0a0a0" }
         Row {
             spacing: 14 * root.u
+            enabled: choice.active
+            opacity: choice.active ? 1 : 0.35
             Button { label: choice.first; strong: !choice.secondChosen; width: (choice.width - 14 * root.u) / 2
                      onTapped: choice.picked(false) }
             Button { label: choice.second; strong: choice.secondChosen; width: (choice.width - 14 * root.u) / 2
@@ -1988,11 +1992,11 @@ Rectangle {
             Column {
                 width: parent.width
                 spacing: 12 * u
-                Choice { question: "Keep the screen on while a timer runs"; first: "No"; second: "Yes"
+                Choice { question: "Keep the screen on while a timer runs"; first: "No"; second: "Yes"; active: root.awakeMod !== "no"
                          secondChosen: root.awakeTimers; onPicked: (second) => root.choose("awakeTimers", second) }
                 Text { textFormat: Text.PlainText; visible: root.awakeMod === "no"; width: parent.width; wrapMode: Text.Wrap
                        font.pixelSize: 24 * u; color: "#707070"
-                       text: "Needs the Keep awake mod on this tablet. Install it from this tablet's page on the server." }
+                       text: "Needs Keep awake. Install it from the server's page: your tablet, Tools." }
             }
             Text { textFormat: Text.PlainText; visible: !root.store; width: parent.width; wrapMode: Text.Wrap; font.pixelSize: 24 * u; color: "#707070"
                    text: "These choices last until the app closes. To keep them, set tickedLast, scrolling and awakeTimers in config.qml." }
