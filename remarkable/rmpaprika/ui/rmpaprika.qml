@@ -137,7 +137,10 @@ Rectangle {
     readonly property bool cooking: cookStep >= 0 && !!recipe
     // the timers strip has its own row at the bottom whenever the server keeps timers, so nothing above it moves when a
     // timer starts or ends
-    readonly property real stripH: (hasTimers && !typing && !timersOpen) ? 92 * u : 0
+    readonly property real stripH: (hasTimers && !typing && !timersOpen) ? 72 * u : 0
+    // reading a recipe (not cooking), the timers sit in the bar of its page turner instead, so the bar stays flush
+    // with the bottom and in one place whether timers run or not
+    readonly property bool timersInFooter: !!recipe && !cooking && !editOpen && !scaleOpen
 
     readonly property var section: {
         if (recipesMode) return null;
@@ -1026,6 +1029,28 @@ Rectangle {
         MouseArea { anchors.fill: parent; onClicked: button.tapped() }
     }
 
+    // the running timers in one plain line: up to three, "+2" for more, and "SCREEN ON" before them while the
+    // Keep awake mod holds the screen for them. A tap opens the sheet of all timers
+    component TimerLine: Row {
+        spacing: 18 * root.u
+        Text { textFormat: Text.PlainText; visible: root.keptAwake; anchors.verticalCenter: parent.verticalCenter
+               text: "SCREEN ON"; font.pixelSize: 18 * root.u; font.bold: true; font.letterSpacing: 2 * root.u; color: "#707070" }
+        Repeater {
+            model: root.timers.slice(0, 3)
+            Row {
+                spacing: 18 * root.u
+                anchors.verticalCenter: parent.verticalCenter
+                Rectangle { visible: index > 0 || root.keptAwake; width: 2 * root.u; height: 34 * root.u; color: "#909090"
+                            anchors.verticalCenter: parent.verticalCenter }
+                Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26 * root.u; color: "black"
+                       text: modelData.name.slice(0, 18) + "  " + (modelData.running ? root.coarse(root.leftOf(modelData)) : "paused")
+                       font.bold: modelData.running }
+            }
+        }
+        Text { textFormat: Text.PlainText; visible: root.timers.length > 3; anchors.verticalCenter: parent.verticalCenter
+               text: "+" + (root.timers.length - 3); font.pixelSize: 26 * root.u; color: "black" }
+    }
+
     component IconButton: Item {
         id: iconButton
         property string icon: ""
@@ -1648,8 +1673,9 @@ Rectangle {
 
         Item {
             id: recipeFooter
-            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 28 * u + root.stripH }
-            height: 96 * u
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u
+                      bottomMargin: root.timersInFooter ? 10 * u : 28 * u + root.stripH }
+            height: 88 * u
             Row {                                    // cooking: big targets for the next and the previous step
                 visible: root.cooking
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
@@ -1668,9 +1694,10 @@ Rectangle {
             Pager { visible: !root.cooking && !root.scrolling && recipeBody.pageCount > 1
                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                     current: root.recipePage; count: recipeBody.pageCount; onTurned: (to) => root.recipePage = to }
-            Text { textFormat: Text.PlainText; visible: !root.cooking; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                   text: root.recipeTab === "ingredients" ? "Tap an ingredient to cross it off" : "Tap a step to highlight it"
-                   font.pixelSize: 24 * u; color: "#909090" }
+            TimerLine { id: footerTimers; visible: root.timersInFooter && root.timers.length > 0
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
+            MouseArea { visible: footerTimers.visible; anchors.fill: footerTimers; anchors.margins: -12 * u
+                        onClicked: root.timersOpen = true }
         }
     }
 
@@ -1872,29 +1899,11 @@ Rectangle {
     // ---------- timers: the strip at the bottom, the sheet of all of them, the card of a duration, the alert ----------
     Item {
         id: strip
-        visible: root.stripH > 0 && root.timers.length > 0
-        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 16 * u }
-        height: 76 * u
-        Text { textFormat: Text.PlainText; visible: root.keptAwake
-               anchors { left: parent.left; right: chips.left; rightMargin: 16 * root.u; verticalCenter: parent.verticalCenter }
-               text: "Screen stays on while a timer runs"; elide: Text.ElideRight
-               font.pixelSize: 24 * root.u; color: "#404040" }
-        Row {
-            id: chips
-            anchors.right: parent.right
-            spacing: 12 * root.u
-            Repeater {
-                model: root.timers.slice(0, 3)
-                Rectangle {
-                    height: 76 * root.u; width: chip.implicitWidth + 36 * root.u; radius: 38 * root.u
-                    border.width: 3 * root.u; border.color: "black"; color: "white"
-                    Text { textFormat: Text.PlainText; id: chip; anchors.centerIn: parent; font.pixelSize: 26 * root.u; color: "black"
-                           text: modelData.name.slice(0, 22) + "  " + (modelData.running ? root.coarse(root.leftOf(modelData)) : "paused") }
-                }
-            }
-            Text { textFormat: Text.PlainText; visible: root.timers.length > 3; anchors.verticalCenter: parent.verticalCenter
-                   text: "+" + (root.timers.length - 3); font.pixelSize: 26 * root.u; color: "black" }
-        }
+        visible: root.stripH > 0 && root.timers.length > 0 && !root.timersInFooter
+        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 28 * u; bottomMargin: 10 * u }
+        height: 56 * u
+        Rectangle { anchors { top: parent.top; left: parent.left; right: parent.right } height: 2 * root.u; color: "#c0c0c0" }
+        TimerLine { anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
         MouseArea { anchors.fill: parent; onClicked: root.timersOpen = true }
     }
 
